@@ -41,6 +41,8 @@
   <string id="Today">Сегодня</string>
   <string id="NoSessions">На неделе нет тренировок</string>
   <string id="NoSessionsHint">Попросите тренера в BikeLab</string>
+  <string id="ProOnly">Тренировки входят в Pro</string>
+  <string id="ProOnlyHint">BikeLab Pro в приложении</string>
   <string id="MoreBlocks">ещё $1$</string>
   <string id="Start">Поехали!</string>
   <string id="MenuStart">Начать тренировку</string>

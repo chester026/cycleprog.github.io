@@ -31,8 +31,8 @@ describe('race plans (real Postgres)', () => {
   beforeAll(async () => {
     ({ app, pool } = await bootstrap());
     ({ coach } = require('../../services/coach'));
-    rider = await createUser(pool, app, request);
-    other = await createUser(pool, app, request);
+    rider = await createUser(pool, app, request, { pro: true });
+    other = await createUser(pool, app, request, { pro: true });
     await pool.query(
       `INSERT INTO user_profiles (user_id, weight, ftp_manual, ftp_manual_set_at) VALUES ($1, 72, 250, NOW())
        ON CONFLICT (user_id) DO UPDATE SET weight = 72, ftp_manual = 250, ftp_manual_set_at = NOW()`,
@@ -141,7 +141,7 @@ describe('race plans (real Postgres)', () => {
 
   it('retention: the newest five per rider, and nothing untouched for sixty days', async () => {
     const raceCoursesRepo = require('../../repositories/raceCourses');
-    const keeper = await createUser(pool, app, request);
+    const keeper = await createUser(pool, app, request, { pro: true });
     const ids = [];
     for (let i = 0; i < 7; i += 1) ids.push((await upload(gpx([[5000, 0]], `Route ${i}`), 'r.gpx', keeper)).body.course_id);
     const left = await pool.query('SELECT id FROM race_courses WHERE user_id = $1 ORDER BY id', [keeper.id]);

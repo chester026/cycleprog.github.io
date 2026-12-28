@@ -5,6 +5,7 @@ import {useChartOverlay} from '../hooks/useChartOverlay';
 import {MetricAnalysisSection} from './analysis/MetricAnalysisSection';
 import {StatCardRow} from './analysis/StatCardRow';
 import {TrendLineChart, SimpleChartDetail} from './analysis/TrendLineChart';
+import {LockedChart} from './analysis/LockedChart';
 import {groupActivitiesByIsoWeek} from './analysis/types';
 import type {StatCardConfig} from './analysis/types';
 
@@ -22,6 +23,8 @@ interface CadenceAnalysisProps {
   onStatsCalculated?: (stats: CadenceStats) => void;
   onHelpPress?: (topicId: string) => void;
   trend?: number | null;
+  /** Set when the rider's plan does not include the vs-speed chart: it is not computed, and this opens Pro. */
+  onGoPro?: () => void;
 }
 
 export const CadenceAnalysis: React.FC<CadenceAnalysisProps> = ({
@@ -29,7 +32,9 @@ export const CadenceAnalysis: React.FC<CadenceAnalysisProps> = ({
   onStatsCalculated,
   onHelpPress,
   trend,
+  onGoPro,
 }) => {
+  const locked = onGoPro != null;
   const {t} = useTranslation();
   const theme = useTheme();
   const cadenceSpeedChart = useChartOverlay();
@@ -63,6 +68,7 @@ export const CadenceAnalysis: React.FC<CadenceAnalysisProps> = ({
 
   // 2. Cadence vs Speed - последние 20 тренировок
   const cadenceVsSpeedData = useMemo(() => {
+    if (locked) return null;
     const sorted = rides.slice().sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime());
     const last20 = sorted.slice(0, 20).reverse();
     const withBoth = last20.filter(a => a.average_cadence && a.average_speed);
@@ -79,7 +85,7 @@ export const CadenceAnalysis: React.FC<CadenceAnalysisProps> = ({
       cadenceData: cadenceData.length > 0 ? cadenceData : [0],
       scaledSpeedData: (speedData.length > 0 ? speedData : [0]).map(s => s * scaleFactor),
     };
-  }, [rides]);
+  }, [rides, locked]);
 
   // 3. Average Cadence Trend (Weekly)
   const avgCadenceTrendData = useMemo(() => {
@@ -117,7 +123,17 @@ export const CadenceAnalysis: React.FC<CadenceAnalysisProps> = ({
     <MetricAnalysisSection title={t('cadenceAnalysis.title')} marginBottom={72}>
       {cards ? <StatCardRow cards={cards} /> : null}
 
-      {cadenceVsSpeedData.labels.length > 1 && (
+      {onGoPro && cadenceStats ? (
+        <LockedChart
+          testID="cadence-chart-locked"
+          title={t('cadenceAnalysis.vsSpeed')}
+          color={theme.colors.chart.series4}
+          color2={theme.colors.chart.series5}
+          onPress={onGoPro}
+        />
+      ) : null}
+
+      {cadenceVsSpeedData && cadenceVsSpeedData.labels.length > 1 ? (
         <TrendLineChart
           title={t('cadenceAnalysis.vsSpeed')}
           onHelpPress={onHelpPress ? handleVsSpeedHelp : undefined}
@@ -147,7 +163,7 @@ export const CadenceAnalysis: React.FC<CadenceAnalysisProps> = ({
           ]}
           description={t('cadenceAnalysis.speedScaled')}
         />
-      )}
+      ) : null}
 
       {avgCadenceTrendData.labels.length > 1 && (
         <TrendLineChart

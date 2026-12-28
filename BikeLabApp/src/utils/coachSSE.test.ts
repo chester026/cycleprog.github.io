@@ -213,6 +213,15 @@ describe('buildStreamErrorMessage', () => {
     expect(message).toBe(`coach.budgetExceeded:${JSON.stringify({time: expectedTime})}`);
   });
 
+  it('turns the plan refusal (the month’s messages) into the app’s own line, not the server’s English', () => {
+    const body = {
+      error: 'You have used all 20 coach messages of this month on the Free plan. BikeLab Pro has no monthly limit.',
+      code: 'PLAN_LIMIT_REACHED',
+      details: {limit: 'coach_messages', tier: 'free', used: 20, max: 20, reset_at: '2027-01-01T00:00:00.000Z'},
+    };
+    expect(buildStreamErrorMessage(JSON.stringify(body))).toMatch(/^coach\.planLimitError/);
+  });
+
   it("uses another JSON error body's `error` field verbatim", () => {
     expect(buildStreamErrorMessage(JSON.stringify({error: 'Conversation not found', code: 'CONVERSATION_NOT_FOUND'}))).toBe('Conversation not found');
   });

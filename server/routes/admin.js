@@ -17,6 +17,7 @@ const identityAccounts = require('../services/identity/accounts');
 const { activitiesCache, bikesCache } = stravaActivities;
 const { contract: c } = require('@bikelab/shared/api');
 const { contract } = require('../middleware/contract');
+const entitlements = require('../services/entitlements');
 patchAsyncRoutes(router);
 
 // Новый эндпоинт для получения лимитов Strava
@@ -96,6 +97,22 @@ router.get('/admin/users', authMiddleware, requireAdmin, contract(c.admin.listUs
     logger.error({ err: error }, 'Error getting users:');
     res.status(500).json({ error: 'Failed to get users', code: 'INTERNAL' });
   }
+});
+
+// Pro by hand (docs/plans/pro-accounts.md §6) — until there are purchases,
+// the only way an account becomes Pro. PUT again to change the end date.
+router.put('/admin/users/:userId/pro', authMiddleware, requireAdmin, contract(c.admin.grantPro), async (req, res) => {
+  res.json(
+    await entitlements.grantPro(req.params.userId, {
+      expiresAt: req.body.expires_at ?? null,
+      grantedBy: req.user.userId,
+      note: req.body.note ?? null,
+    })
+  );
+});
+
+router.delete('/admin/users/:userId/pro', authMiddleware, requireAdmin, contract(c.admin.revokePro), async (req, res) => {
+  res.json(await entitlements.revokePro(req.params.userId));
 });
 
 // Unlink Strava для конкретного пользователя (только для админа)

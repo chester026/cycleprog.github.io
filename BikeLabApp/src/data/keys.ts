@@ -6,6 +6,9 @@ export type CalendarRange = {from?: string; to?: string; type?: string; goalId?:
 
 export const queryKeys = {
   profile: ['profile'] as const,
+  // GET /api/account/plan — Free or Pro, the limits and this month's use
+  // (docs/plans/pro-accounts.md). Invalidated after every coach reply.
+  accountPlan: ['account', 'plan'] as const,
   // GET /api/auth/providers — which sign-in buttons the server can honour.
   authProviders: ['authProviders'] as const,
   activities: (_opts?: {force?: boolean}) => ['activities'] as const,

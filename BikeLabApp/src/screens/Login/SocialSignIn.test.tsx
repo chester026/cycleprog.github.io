@@ -36,6 +36,8 @@ describe('SocialSignIn', () => {
 
     expect(screen.getByTestId('login-apple-button')).toBeTruthy();
     expect(screen.getByText('login.signInApple')).toBeTruthy();
+    // Without its own label the button is read out with the logo glyph.
+    expect(screen.getByLabelText('login.signInApple')).toBeTruthy();
     expect(screen.queryByTestId('login-google-button')).toBeNull();
   });
 

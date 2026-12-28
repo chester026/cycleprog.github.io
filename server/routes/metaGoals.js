@@ -30,7 +30,19 @@ const {
 } = require('../services/goals');
 const { withTransaction } = require('../db');
 const { notFound } = require('../lib/apiError');
+const entitlements = require('../services/entitlements');
+const { requireGoalSlot } = require('../middleware/plan');
 patchAsyncRoutes(router);
+
+// Making a completed goal active again takes a slot of the plan's active
+// goals, like a new one (docs/plans/pro-accounts.md). A goal that is already
+// active, or is not the rider's (the handler's 404), is not checked.
+async function assertReopenAllowed(req) {
+  const status = await goalsRepo.getMetaGoalStatus(req.user.userId, req.params.id);
+  if (status && status !== 'active') {
+    await entitlements.assertCanAddGoal(req.user.userId, { isAdmin: req.userRow?.is_admin === true });
+  }
+}
 
 // Get all meta goals for current user
 router.get('/', authMiddleware, contract(c.metaGoals.list), async (req, res) => {
@@ -163,7 +175,7 @@ router.get('/:id', authMiddleware, contract(c.metaGoals.detail), async (req, res
 });
 
 // Create meta goal manually
-router.post('/', authMiddleware, contract(c.metaGoals.create), async (req, res) => {
+router.post('/', authMiddleware, requireGoalSlot, contract(c.metaGoals.create), async (req, res) => {
   try {
     const userId = req.user.userId;
     const { title, description, target_date, ai_generated = false, ai_context = null } = req.body;
@@ -183,7 +195,7 @@ router.post('/', authMiddleware, contract(c.metaGoals.create), async (req, res) 
 });
 
 // AI Generate meta goal and sub-goals
-router.post('/ai-generate', authMiddleware, aiLimiter, requireAiBudget, contract(c.metaGoals.aiGenerate), async (req, res) => {
+router.post('/ai-generate', authMiddleware, aiLimiter, requireAiBudget, requireGoalSlot, contract(c.metaGoals.aiGenerate), async (req, res) => {
   try {
     const userId = req.user.userId;
     const { userGoalDescription } = req.body;
@@ -356,6 +368,7 @@ router.post('/ai-generate', authMiddleware, aiLimiter, requireAiBudget, contract
 
 // Update meta goal
 router.put('/:id', authMiddleware, contract(c.metaGoals.update), async (req, res) => {
+  if (req.body?.status === 'active') await assertReopenAllowed(req);
   try {
     const userId = req.user.userId;
     const { id } = req.params;
@@ -381,6 +394,7 @@ router.post('/:id/complete', authMiddleware, contract(c.metaGoals.complete), asy
 });
 
 router.post('/:id/reopen', authMiddleware, contract(c.metaGoals.reopen), async (req, res) => {
+  await assertReopenAllowed(req);
   res.json(await reopenMetaGoal(req.user.userId, req.params.id));
 });
 

@@ -101,8 +101,13 @@ export type AuthDeepLinkResult =
   // request never got a response) — shown in the alert so a failed login
   // on a device says WHICH failure it was, not just "expired".
   | {type: 'auth-error'; reason: 'missing-code' | 'exchange-failed'; detail?: string}
-  // Not one of the schemes/hosts this app handles.
+  // Not an account link: another host, or a link to a screen.
   | {type: 'ignored'};
+
+// Only this address is the login coming back. Any other `bikelab://…` is a
+// link to a screen (see linking.ts), which React Navigation opens by itself;
+// treated as a login it raised "Login Failed" over that screen.
+const AUTH_LINK = /^bikelab:\/\/auth\/?$/i;
 
 const handledDeepLinks = new Set<string>();
 
@@ -169,9 +174,9 @@ export async function handleAuthDeepLink(url: string): Promise<AuthDeepLinkResul
     return {type: 'strava-linked', ok, error, reason: params.reason};
   }
 
-  if (url.includes('bikelab://') || url.includes('bikelab.app/auth')) {
+  const {base, params} = parseDeepLink(url);
+  if (AUTH_LINK.test(base) || url.includes('bikelab.app/auth')) {
     logger.debug('✅ [deepLinks] Auth deep link detected.');
-    const {params} = parseDeepLink(url);
     const code = params.code;
 
     if (!code) {

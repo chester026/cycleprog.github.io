@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen} from '@testing-library/react-native';
 import {CadenceAnalysis} from '../CadenceAnalysis';
 
 jest.mock('react-native-gifted-charts', () => {
@@ -34,5 +34,20 @@ describe('CadenceAnalysis', () => {
     render(<CadenceAnalysis activities={[]} />);
     expect(screen.getByText('cadenceAnalysis.title')).toBeTruthy();
     expect(screen.getByText('cadenceAnalysis.noData')).toBeTruthy();
+  });
+
+  it('keeps the cards and locks the chart when the plan does not include it', () => {
+    const onGoPro = jest.fn();
+    render(<CadenceAnalysis activities={activities} onGoPro={onGoPro} />);
+    expect(screen.getByText('cadenceAnalysis.avgCadence')).toBeTruthy();
+    // The title once: the lock's, not a real chart's under it.
+    expect(screen.getAllByText('cadenceAnalysis.vsSpeed')).toHaveLength(1);
+    fireEvent.press(screen.getByTestId('cadence-chart-locked'));
+    expect(onGoPro).toHaveBeenCalled();
+  });
+
+  it('has no lock when the plan includes the chart', () => {
+    render(<CadenceAnalysis activities={activities} />);
+    expect(screen.queryByTestId('cadence-chart-locked')).toBeNull();
   });
 });

@@ -38,12 +38,27 @@ async function listUsersForAdmin() {
       u.strava_id,
       u.strava_access_token IS NOT NULL as has_strava_token,
       u.created_at,
+      -- The account's plan (docs/plans/pro-accounts.md): the entitlement in
+      -- force that ends last, or the admin flag; otherwise free.
+      CASE WHEN e.id IS NOT NULL OR u.is_admin IS TRUE THEN 'pro' ELSE 'free' END as plan,
+      CASE WHEN e.id IS NOT NULL THEN e.source WHEN u.is_admin IS TRUE THEN 'staff' END as pro_source,
+      e.expires_at as pro_expires_at,
+      COALESCE((SELECT pu.used FROM plan_usage pu
+                 WHERE pu.user_id = u.id AND pu.metric = 'coach_messages'
+                   AND pu.period_start = date_trunc('month', NOW() AT TIME ZONE 'UTC')::date), 0) as coach_messages_month,
       p.experience_level,
       (SELECT COUNT(*) FROM rides r WHERE r.user_id = u.id) as rides_count,
       (SELECT COUNT(*) FROM goals g WHERE g.user_id = u.id) as goals_count,
       (SELECT COUNT(*) FROM events e WHERE e.user_id = u.id) as events_count
     FROM users u
     LEFT JOIN user_profiles p ON u.id = p.user_id
+    LEFT JOIN LATERAL (
+      SELECT ue.id, ue.source, ue.expires_at FROM user_entitlements ue
+       WHERE ue.user_id = u.id AND ue.revoked_at IS NULL AND ue.starts_at <= NOW()
+         AND (ue.expires_at IS NULL OR ue.expires_at > NOW())
+       ORDER BY ue.expires_at DESC NULLS FIRST
+       LIMIT 1
+    ) e ON TRUE
     ORDER BY u.created_at DESC
   `);
   return result.rows;

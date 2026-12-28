@@ -94,6 +94,30 @@ export function useDeleteAdminUser() {
   });
 }
 
+function invalidateUsers() {
+  queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers });
+}
+
+/**
+ * PUT /api/admin/users/:id/pro — gives a rider Pro by hand
+ * (docs/plans/pro-accounts.md). `expiresAt`: ISO instant, or null for no end
+ * date. Giving it again replaces the end date.
+ */
+export function useGrantUserPro() {
+  return useMutation({
+    mutationFn: ({ userId, expiresAt = null }) => call(admin.grantPro, { params: { userId }, body: { expires_at: expiresAt } }),
+    onSuccess: invalidateUsers,
+  });
+}
+
+/** DELETE /api/admin/users/:id/pro — takes hand-given Pro back. */
+export function useRevokeUserPro() {
+  return useMutation({
+    mutationFn: (userId) => call(admin.revokePro, { params: { userId } }),
+    onSuccess: invalidateUsers,
+  });
+}
+
 // --- AI usage report (Admin "AI Usage" tab, T-6.3/T-4.4) ---
 
 /**

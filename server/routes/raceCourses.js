@@ -11,11 +11,13 @@ const { authMiddleware } = require('../middleware/auth');
 const { contract: c } = require('@bikelab/shared/api');
 const { contract } = require('../middleware/contract');
 const racePlans = require('../services/racePlans');
+const { requireFeature } = require('../middleware/plan');
 patchAsyncRoutes(router);
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: racePlans.MAX_FILE_BYTES, files: 1 } });
 
-router.post('/', authMiddleware, upload.single('file'), contract(c.raceCourses.upload), async (req, res) => {
+// Pro only (docs/plans/pro-accounts.md) — refused before the file is read.
+router.post('/', authMiddleware, requireFeature('racePlan', 'race_plan'), upload.single('file'), contract(c.raceCourses.upload), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Attach a GPX or FIT file as "file"', code: 'BAD_REQUEST' });
   try {
     res.json(await racePlans.createCourse(req.user.userId, { buffer: req.file.buffer, filename: req.file.originalname }));

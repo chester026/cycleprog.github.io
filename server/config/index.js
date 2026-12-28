@@ -9,6 +9,7 @@
 require('dotenv').config({ quiet: true });
 
 const { z } = require('zod');
+const { PLAN_TIERS } = require('@bikelab/shared/constants');
 
 const nonEmpty = (label) => z.string().min(1, `${label} is required`);
 
@@ -206,6 +207,11 @@ const schema = z
     // IP per 15 min. Raised only by the web e2e suite, whose ~15 specs each
     // log in from one IP.
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+
+    // Debugging only: puts every account on this plan, admins included, and
+    // leaves entitlements in the database alone (services/entitlements.js
+    // getPlan). Empty = off. Refused in production below.
+    DEV_FORCE_PLAN: z.preprocess((v) => v || undefined, z.enum(PLAN_TIERS).optional()),
   })
   .refine((env) => Boolean(env.DATABASE_URL || env.PGHOST), {
     message: 'Either DATABASE_URL or PGHOST must be set',
@@ -238,6 +244,10 @@ function parseConfig(env) {
   if (!config.SENTRY_ENV) config.SENTRY_ENV = config.NODE_ENV;
   if (isProduction && config.JWT_SECRET.length < 32) {
     console.error(`Invalid environment configuration:\n  - JWT_SECRET: must be at least 32 characters in production`);
+    process.exit(1);
+  }
+  if (isProduction && config.DEV_FORCE_PLAN) {
+    console.error(`Invalid environment configuration:\n  - DEV_FORCE_PLAN: must not be set in production`);
     process.exit(1);
   }
   if (!isProduction && config.JWT_SECRET.length < 8) {

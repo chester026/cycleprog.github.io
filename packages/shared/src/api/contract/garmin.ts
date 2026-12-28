@@ -145,6 +145,10 @@ export const GarminWeekResponseSchema = z.object({
   from: z.string(), // first day, 'YYYY-MM-DD'
   // Days that have a session, in order; the others are left out.
   days: z.array(z.object({ d: z.string(), ev: z.array(GarminWeekSessionSchema) })),
+  // 1 when the account's plan does not include workouts on the Edge
+  // (docs/plans/pro-accounts.md): `days` is then empty and the device says
+  // why instead of "no sessions". Left out otherwise.
+  lock: z.literal(1).optional(),
 });
 
 export type GarminWeekResponse = z.infer<typeof GarminWeekResponseSchema>;

@@ -299,6 +299,9 @@ export function useCoachChat() {
               // "20 messages" while the chat was missing the last two
               // (owner report, 07.10.2026).
               queryClient.invalidateQueries({queryKey: ['coachConversation', newConversationId]});
+              // The reply counted against the month's messages, and a plan
+              // it scheduled against the month's plans.
+              queryClient.invalidateQueries({queryKey: queryKeys.accountPlan});
             },
             onRedirect: existingConversationId => {
               // The server discovered this brand-new conversation's first
@@ -317,6 +320,9 @@ export function useCoachChat() {
             onError: message => {
               stopFlushing();
               setError(message);
+              // A refusal for the month's messages means the plan the app
+              // holds is out of date (used on another device, say).
+              queryClient.invalidateQueries({queryKey: queryKeys.accountPlan});
               setMessages(prev =>
                 prev.map(m =>
                   m.id === assistantId

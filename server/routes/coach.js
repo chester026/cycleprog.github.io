@@ -20,6 +20,10 @@ const coachRepo = require('../repositories/coach');
 const coachNotesService = require('../services/coachNotes');
 const config = require('../config');
 const aiBudget = require('../services/aiBudget');
+const entitlements = require('../services/entitlements');
+const entitlementsRepo = require('../repositories/entitlements');
+const { createTurnGuard } = require('../services/coachPlanGuard');
+const { requireCoachMessage } = require('../middleware/plan');
 const { forcedToolChoice, coachIntent, isGarminRefreshIntent } = require('../lib/coachIntents');
 const garminCoachHealth = require('../services/garminConnect/coachHealth');
 const { streamTurn, complete, toolRoundItems, toolOutputItem } = require('../lib/openaiResponses');
@@ -278,7 +282,12 @@ const UNREADABLE_ARGUMENTS_RESULT = {
   error: 'The arguments of this call were cut off or are not valid JSON, so nothing was done. Send the call again, with less in it if it was long.',
 };
 
-router.post('/chat', authMiddleware, aiLimiter, aiBudget.requireAiBudget, uncontracted('SSE stream'), async (req, res) => {
+//
+// Account plans (docs/plans/pro-accounts.md): requireCoachMessage answers 402
+// PLAN_LIMIT_REACHED, before the stream opens, once the month's messages are
+// used up. Inside the reply the plan is services/coachPlanGuard.js's: what
+// the model is told, and which tool calls are refused.
+router.post('/chat', authMiddleware, aiLimiter, aiBudget.requireAiBudget, requireCoachMessage, uncontracted('SSE stream'), async (req, res) => {
   const userId = req.user.userId;
   const { conversation_id: incomingConversationId, health_context: healthContext, hidden_context: hiddenContextField } = req.body || {};
   const client = resolveChatClient(req.body);
@@ -483,7 +492,13 @@ router.post('/chat', authMiddleware, aiLimiter, aiBudget.requireAiBudget, uncont
     const turnTools = withholdReadiness
       ? clientTools.filter((t) => !READINESS_CARD_TOOLS.has(t.function?.name))
       : clientTools;
-    const turnInstructions = turnIntent === 'power' ? `${instructions}\n\n${POWER_TURN_INSTRUCTIONS}` : instructions;
+    // The plan's paragraph goes last: everything before it is the same for
+    // every rider turn after turn, and stays a prompt-cache hit.
+    const planGuard = req.coachPlan ? createTurnGuard({ userId, ...req.coachPlan }) : null;
+    const planInstructions = planGuard ? planGuard.instructions(await entitlementsRepo.countActiveGoals(userId)) : '';
+    const turnInstructions = [instructions, turnIntent === 'power' ? POWER_TURN_INSTRUCTIONS : '', planInstructions]
+      .filter(Boolean)
+      .join('\n\n');
 
     let assistantText = '';
     const toolCallLog = [];
@@ -652,9 +667,17 @@ router.post('/chat', authMiddleware, aiLimiter, aiBudget.requireAiBudget, uncont
           // executor can hand it back to the client as a tool result without
           // a second round trip; it's the exact same object already used to
           // build this turn's system prompt.
-          result = args === null
-            ? UNREADABLE_ARGUMENTS_RESULT
-            : await coach.executeTool(tc.name, args, { userId, conversationId, healthContext });
+          if (args === null) {
+            result = UNREADABLE_ARGUMENTS_RESULT;
+          } else {
+            // What the rider's plan does not allow is answered here, as the
+            // tool's result, and the tool does not run.
+            result = planGuard ? await planGuard.before(tc.name, args) : null;
+            if (!result) {
+              result = await coach.executeTool(tc.name, args, { userId, conversationId, healthContext });
+              if (planGuard) await planGuard.after(tc.name, result);
+            }
+          }
           logger.debug(`[coach] tool "${tc.name}" done`);
         } catch (toolError) {
           logger.error({ err: toolError }, `[coach] ✖ tool "${tc.name}" failed:`);
@@ -924,6 +947,13 @@ router.post('/chat', authMiddleware, aiLimiter, aiBudget.requireAiBudget, uncont
       tokenUsage
     );
     await coachRepo.touchConversation(conversationId);
+    // A message counts once it has been answered: one that died on the way
+    // (the catch below) costs the rider nothing.
+    if (req.coachPlan) {
+      await entitlements
+        .recordUsage(userId, 'coach_messages')
+        .catch((err) => logger.error({ err: err.message }, '[coach] Failed to count the message against the plan:'));
+    }
 
     sseSend(res, { type: 'done', conversation_id: conversationId, message_id: assistantMessageId });
     logger.debug(`[coach] ✔ done, conversation=${conversationId}, message=${assistantMessageId}`);

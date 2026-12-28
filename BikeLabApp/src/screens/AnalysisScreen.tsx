@@ -4,16 +4,18 @@ import {View, Text, ScrollView, ActivityIndicator, RefreshControl} from 'react-n
 import {useProfile} from '../data/hooks/useProfile';
 import {useActivities} from '../data/hooks/useActivities';
 import {useAnalyticsSummary} from '../data/hooks/useAnalyticsSummary';
+import {useAccountPlan} from '../data/hooks/useAccountPlan';
 import {useSkills} from '../data/hooks/useSkills';
 import {useAnalyticsSnapshotHistory} from '../data/hooks/useAnalyticsSnapshotHistory';
-import {computeMetricTrend} from '@bikelab/shared/calc';
+import {computeMetricTrend, monthVolume} from '@bikelab/shared/calc';
+import {fmtDate} from './Calendar/lib';
+import {TrainingGoals} from './Analysis/TrainingGoals';
 import {PeriodHeader} from './Analysis/PeriodHeader';
 import {SkillsSection} from './Analysis/SkillsSection';
 import {
   calculate4WeekPeriods,
   percentForPeriod,
-  computeHeroSummary,
-  computePlanInfo,
+  toVolumeRides,
 } from './Analysis/lib';
 import {ProgressChart} from '../components/ProgressChart';
 import {FTPAnalysis} from '../components/FTPAnalysis';
@@ -22,6 +24,7 @@ import {HeartAnalysis} from '../components/HeartAnalysis';
 import {SpeedAnalysis} from '../components/SpeedAnalysis';
 import {CadenceAnalysis} from '../components/CadenceAnalysis';
 import {KnowledgeCenterModal} from '../components/KnowledgeCenter';
+import {useAppNavigation} from '../navigation/hooks';
 import {makeStyles, useTheme} from '../theme';
 import {useTabBarBottomPadding} from '../hooks/useTabBarBottomPadding';
 
@@ -34,6 +37,8 @@ import {useTabBarBottomPadding} from '../hooks/useTabBarBottomPadding';
 // useActivities()/useProfile()/useAnalyticsSummary('4w')/useSkills()
 // instead of useAppData() + a manual apiFetch/useEffect per query — no more
 // AppDataContext or analyticsSnapshot.ts usage in this file.
+
+const OVERSCROLL = 600;
 
 export const AnalysisScreen = () => {
   const {t} = useTranslation();
@@ -58,6 +63,14 @@ export const AnalysisScreen = () => {
     setKnowledgeTopic(topicId);
   }, []);
 
+  // Locked only on an explicit "no": a plan that has not loaded, or one cached
+  // before this feature existed, must not put a lock in front of a Pro rider.
+  const navigation = useAppNavigation();
+  const planQuery = useAccountPlan();
+  const chartsLocked = planQuery.data?.features.analysis_charts === false;
+  const openPro = useCallback(() => navigation.navigate('Pro', {highlight: 'analysis_charts'}), [navigation]);
+  const onGoPro = chartsLocked ? openPro : undefined;
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     Promise.allSettled([
@@ -66,22 +79,12 @@ export const AnalysisScreen = () => {
       summaryQuery.refetch(),
       skillsQuery.refetch(),
       snapshotHistoryQuery.refetch(),
+      planQuery.refetch(),
     ]).finally(() => setRefreshing(false));
-  }, [activitiesQuery, profileQuery, summaryQuery, skillsQuery, snapshotHistoryQuery]);
+  }, [activitiesQuery, profileQuery, summaryQuery, skillsQuery, snapshotHistoryQuery, planQuery]);
 
   // Рассчитываем 4-недельные периоды (как на web)
   const periods = useMemo(() => calculate4WeekPeriods(activities), [activities]);
-
-  // Берем текущий (последний) период
-  const currentPeriod = useMemo(() => {
-    if (periods.length === 0) return null;
-    return periods[periods.length - 1];
-  }, [periods]);
-
-  const filteredActivities = useMemo(
-    () => (currentPeriod ? currentPeriod.activities : []),
-    [currentPeriod],
-  );
 
   // VO2max used to be computed here from raw activities (ported from an
   // inline server.js copy). T-3.2 (docs/audit/00-AUDIT-AND-PLAN.md,
@@ -119,22 +122,7 @@ export const AnalysisScreen = () => {
     return allProgress.slice(-14);
   }, [periods, userProfile]);
 
-  // Рассчитываем hero summary
-  const heroSummary = useMemo(
-    () => computeHeroSummary(filteredActivities, userProfile),
-    [filteredActivities, userProfile],
-  );
-
-  // Информация о плане пользователя
-  const planInfo = useMemo(
-    () =>
-      computePlanInfo(userProfile, {
-        balancedPlan: t('analysis.balancedPlan'),
-        hWeek: t('analysis.hWeek'),
-        ridesWeek: t('analysis.ridesWeek'),
-      }),
-    [userProfile, t],
-  );
+  const volume = useMemo(() => monthVolume(toVolumeRides(activities), fmtDate(new Date())), [activities]);
 
   if (loading) {
     return (
@@ -158,12 +146,26 @@ export const AnalysisScreen = () => {
           colors={[theme.colors.successAlt]}
         />
       }>
-      <PeriodHeader heroSummary={heroSummary} planInfo={planInfo} />
+      <View style={styles.overview}>
+        <View style={styles.overscroll} />
+        <PeriodHeader volume={volume}>
+          <TrainingGoals />
+        </PeriodHeader>
+        {progressData.length > 0 && <ProgressChart data={progressData} onHelpPress={handleHelpPress} />}
+      </View>
 
-      {progressData.length > 0 && (
-        <View style={styles.chartsContainer}>
-          <ProgressChart data={progressData} onHelpPress={handleHelpPress} />
-        </View>
+      {activities.length > 0 && (
+        <PowerAnalysis
+          activities={activities}
+          // `summary.power` isn't in any shared zod schema yet (see
+          // useAnalyticsSummary.ts's own comment) — PowerAnalysis's own
+          // `PowerSummary` shape isn't exported either, so this narrows
+          // through `unknown` rather than reaching for `any`.
+          summary={summary?.power as unknown as React.ComponentProps<typeof PowerAnalysis>['summary']}
+          onHelpPress={handleHelpPress}
+          trend={metricsTrend?.avg_power}
+          onGoPro={onGoPro}
+        />
       )}
 
       {activities.length > 0 && (
@@ -182,24 +184,12 @@ export const AnalysisScreen = () => {
           onHelpPress={handleHelpPress}
         /> : null}
 
-      {activities.length > 0 && (
-        <PowerAnalysis
-          activities={activities}
-          // `summary.power` isn't in any shared zod schema yet (see
-          // useAnalyticsSummary.ts's own comment) — PowerAnalysis's own
-          // `PowerSummary` shape isn't exported either, so this narrows
-          // through `unknown` rather than reaching for `any`.
-          summary={summary?.power as unknown as React.ComponentProps<typeof PowerAnalysis>['summary']}
-          onHelpPress={handleHelpPress}
-          trend={metricsTrend?.avg_power}
-        />
-      )}
-
       {activities.length > 0 && userProfile ? <HeartAnalysis
           activities={activities}
           userProfile={userProfile}
           onHelpPress={handleHelpPress}
           trend={metricsTrend?.avg_hr}
+          onGoPro={onGoPro}
         /> : null}
 
       {activities.length > 0 && (
@@ -211,6 +201,7 @@ export const AnalysisScreen = () => {
           activities={activities}
           onHelpPress={handleHelpPress}
           trend={metricsTrend?.avg_cadence}
+          onGoPro={onGoPro}
         />
       )}
 
@@ -232,14 +223,28 @@ const styles = makeStyles(theme => ({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.activities.screenBg,
   },
   loadingText: {
     marginTop: theme.spacing[16],
     fontSize: theme.typography.fontSize.xl,
     color: theme.colors.text.muted,
   },
-  chartsContainer: {
-    backgroundColor: theme.colors.surface,
+  // The month, the goals and the effort chart are on a light sheet, as the
+  // other tabs are; from Power down the page is dark (owner, 28.12.2026).
+  overview: {
+    backgroundColor: theme.colors.activities.screenBg,
+    paddingBottom: theme.spacing[16],
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  // Pulling down to refresh would show the dark page above the light sheet.
+  overscroll: {
+    position: 'absolute',
+    top: -OVERSCROLL,
+    left: 0,
+    right: 0,
+    height: OVERSCROLL,
+    backgroundColor: theme.colors.activities.screenBg,
   },
 }));

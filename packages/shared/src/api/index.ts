@@ -11,6 +11,7 @@ export const API_ERROR_CODES = [
 ] as const;
 
 export * from './errors.js';
+export * from './planLimit.js';
 export * from './client.js';
 export * from './sse.js';
 export * from './endpoints.js';

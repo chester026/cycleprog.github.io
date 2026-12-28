@@ -1,8 +1,9 @@
 import React, {useMemo} from 'react';
 import {useTranslation} from 'react-i18next';
-import {Text, View} from 'react-native';
+import {View} from 'react-native';
 import {useProfile} from '../../data/hooks/useProfile';
 import {makeStyles} from '../../theme';
+import {ScreenHeadline} from '../ScreenHeadline';
 
 // Greeting + headline for the top of the AI Coach home (the coach.headerTitle
 // tab's list view) — first thing the rider sees above the prompt input and
@@ -31,12 +32,12 @@ export const CoachHomeHero: React.FC = () => {
           the original hero's single-sentence treatment (name highlighted
           inline, same size as the surrounding text) instead of splitting the
           name out into its own smaller line. */}
-      <Text style={styles.headline}>
-        {t('coach.homeGreetingBefore')}
-        <Text style={styles.greetingName}> {firstName} </Text>
-        {t('coach.homeHeadline')}
-      </Text>
-      <Text style={styles.subtitle}>{t('coach.homeSubtitle')}</Text>
+      <ScreenHeadline
+        before={t('coach.homeGreetingBefore')}
+        highlight={firstName}
+        after={t('coach.homeHeadline')}
+        subtitle={t('coach.homeSubtitle')}
+      />
     </View>
   );
 };
@@ -46,23 +47,5 @@ const styles = makeStyles(theme => ({
     paddingHorizontal: theme.spacing[20],
     paddingTop: theme.spacing[16],
     paddingBottom: theme.spacing[16],
-  },
-  greetingName: {
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
-    color: theme.colors.accent,
-    fontWeight: '800',
-  },
-  headline: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: theme.colors.text.primary,
-    lineHeight: 36,
-    marginBottom: theme.spacing[10],
-  },
-  subtitle: {
-    fontSize: 14,
-    color: 'rgba(0, 0, 0, 0.5)',
-    lineHeight: 20,
-    marginBottom: theme.spacing[8],
   },
 }));

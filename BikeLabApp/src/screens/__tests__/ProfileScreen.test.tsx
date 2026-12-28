@@ -3,6 +3,8 @@ import {Platform} from 'react-native';
 import {render, screen, fireEvent} from '@testing-library/react-native';
 import {ProfileScreen} from '../ProfileScreen';
 import {useProfile} from '../../data/hooks/useProfile';
+import {useAccountPlan} from '../../data/hooks/useAccountPlan';
+import {freePlan, proPlan} from '../Pro/planFixtures';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -11,6 +13,11 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('../../data/hooks/useProfile', () => ({useProfile: jest.fn()}));
+jest.mock('../../data/hooks/useAccountPlan', () => ({useAccountPlan: jest.fn()}));
+jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
+jest.mock('../../data/hooks/usePreviewPlan', () => ({usePreviewPlan: () => ({mutate: jest.fn(), isPending: false})}));
+jest.mock('../Profile/PlanCardShadow', () => ({PlanCardShadow: () => null}));
+jest.mock('../../components/BlobOrb', () => 'BlobOrb');
 jest.mock('../../i18n/i18n', () => ({changeLanguage: jest.fn()}));
 jest.mock('../../auth/session', () => ({signOut: jest.fn()}));
 // `api.call` is never actually exercised in these tests (the delete-account
@@ -28,16 +35,40 @@ jest.mock('react-native-svg', () => {
 });
 
 const mockedUseProfile = useProfile as jest.Mock;
+const mockedPlan = useAccountPlan as jest.Mock;
 const navigation = {navigate: jest.fn()} as any;
 
 describe('ProfileScreen', () => {
   beforeEach(() => {
     mockedUseProfile.mockReset();
+    mockedPlan.mockReturnValue({data: undefined});
     navigation.navigate.mockReset();
     mockedUseProfile.mockReturnValue({
       isLoading: false,
       data: {name: 'Alex Rider', experience_level: 'advanced'},
     });
+  });
+
+  it('shows the account’s plan and opens the Pro screen from it', () => {
+    mockedPlan.mockReturnValue({data: freePlan({messages: 3})});
+    const {rerender} = render(<ProfileScreen navigation={navigation} />);
+    expect(screen.getByText('profile.planFreeMessages')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('profile-plan-card'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Pro');
+
+    mockedPlan.mockReturnValue({data: proPlan()});
+    rerender(<ProfileScreen navigation={navigation} />);
+    expect(screen.getByText('profile.planPro')).toBeTruthy();
+  });
+
+  it('offers the plan switch to admins only', () => {
+    mockedPlan.mockReturnValue({data: proPlan()});
+    const {rerender} = render(<ProfileScreen navigation={navigation} />);
+    expect(screen.queryByTestId('plan-preview-free')).toBeNull();
+
+    mockedUseProfile.mockReturnValue({isLoading: false, data: {name: 'Alex Rider', is_admin: true}});
+    rerender(<ProfileScreen navigation={navigation} />);
+    expect(screen.getByTestId('plan-preview-free')).toBeTruthy();
   });
 
   it('shows the rider name loaded from useProfile()', () => {

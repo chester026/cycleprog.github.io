@@ -21,7 +21,13 @@ const garminService = require('../services/garmin');
 const garminWorkouts = require('../services/garminWorkouts');
 const garminConnection = require('../services/garminConnect/connection');
 const garminRefresh = require('../services/garminConnect/refresh');
+const entitlements = require('../services/entitlements');
+const { requireFeature } = require('../middleware/plan');
 patchAsyncRoutes(router);
+
+// Workouts on the Edge are part of Pro (docs/plans/pro-accounts.md). The
+// device's other pages — garage, goals, the last ride — are for everyone.
+const requireGarminWorkouts = requireFeature('garminWorkouts', 'garmin_workouts');
 
 // --- Device side, before it has a token ------------------------------------
 // garminPairLimiter (20 / 15 min per IP) on start: a code is a 1-in-a-million
@@ -63,11 +69,16 @@ router.get('/home', allowDeviceToken, authMiddleware, garminDeviceGuard, contrac
   res.json(await garminService.buildHome(req.user.userId));
 });
 
+// The week is the device's first page and is asked for on every launch: an
+// account without the feature gets an empty week marked `lock`, not an
+// error, so the page can say why it is empty.
 router.get('/week', allowDeviceToken, authMiddleware, garminDeviceGuard, contract(c.garmin.week), async (req, res) => {
+  const plan = await entitlements.getPlan(req.user.userId, { isAdmin: req.userRow?.is_admin === true });
+  if (!plan.limits.garminWorkouts) return res.json(garminWorkouts.lockedWeek(req.query.from));
   res.json(await garminWorkouts.buildWeek(req.user.userId, req.query.from));
 });
 
-router.get('/sessions/:id', allowDeviceToken, authMiddleware, garminDeviceGuard, contract(c.garmin.session), async (req, res) => {
+router.get('/sessions/:id', allowDeviceToken, authMiddleware, garminDeviceGuard, requireGarminWorkouts, contract(c.garmin.session), async (req, res) => {
   res.json(await garminWorkouts.buildSession(req.user.userId, req.params.id));
 });
 
@@ -79,6 +90,7 @@ router.get(
   allowDeviceToken,
   authMiddleware,
   garminDeviceGuard,
+  requireGarminWorkouts,
   uncontracted('binary FIT workout file, not a JSON response'),
   async (req, res) => {
     const { buffer, filename } = await garminWorkouts.buildSessionFit(req.user.userId, req.params.id);

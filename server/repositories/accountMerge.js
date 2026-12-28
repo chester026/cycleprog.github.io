@@ -55,6 +55,14 @@ async function moveIdentities(db, fromUserId, toUserId) {
   await db.query('UPDATE user_identities SET user_id = $2 WHERE user_id = $1', [fromUserId, toUserId]);
 }
 
+// Pro bought or given on the fresh account is the rider's, not the shell's
+// (docs/plans/pro-accounts.md): a purchase made right after signing in must
+// survive connecting Strava. The month's counters are not moved — a shell
+// that has used the coach is not a shell (coach_conversations above).
+async function moveEntitlements(db, fromUserId, toUserId) {
+  await db.query('UPDATE user_entitlements SET user_id = $2, updated_at = NOW() WHERE user_id = $1', [fromUserId, toUserId]);
+}
+
 // The fresh account's address (and the password that goes with it) fill an
 // empty slot only — the caller has checked the target has no address.
 async function adoptLogin(db, userId, { email, emailVerified, passwordHash }) {
@@ -65,4 +73,4 @@ async function adoptLogin(db, userId, { email, emailVerified, passwordHash }) {
   );
 }
 
-module.exports = { lockUsers, hasRiderData, identitiesCollide, moveIdentities, adoptLogin };
+module.exports = { lockUsers, hasRiderData, identitiesCollide, moveIdentities, moveEntitlements, adoptLogin };

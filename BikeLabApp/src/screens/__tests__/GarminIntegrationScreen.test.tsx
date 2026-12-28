@@ -1,8 +1,10 @@
 import React from 'react';
-import {render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen} from '@testing-library/react-native';
 import {GarminIntegrationScreen} from '../GarminIntegrationScreen';
 import {useGarminDevices} from '../../data/hooks/useGarminDevices';
 import {useGarminConnectStatus} from '../../data/hooks/useGarminConnectStatus';
+import {useAccountPlan} from '../../data/hooks/useAccountPlan';
+import {freePlan, proPlan} from '../Pro/planFixtures';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -29,7 +31,12 @@ jest.mock('../../data/hooks/useGarminConnectStatus', () => ({
   useGarminConnectStatus: jest.fn(),
 }));
 
+jest.mock('../../data/hooks/useAccountPlan', () => ({
+  useAccountPlan: jest.fn(),
+}));
+
 const mockedDevices = useGarminDevices as jest.Mock;
+const mockedPlan = useAccountPlan as jest.Mock;
 const mockedStatus = useGarminConnectStatus as jest.Mock;
 
 const navigation = {goBack: jest.fn(), navigate: jest.fn(), canGoBack: jest.fn(() => true)} as any;
@@ -38,6 +45,19 @@ describe('GarminIntegrationScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedDevices.mockReturnValue({data: [], isLoading: false, isError: false});
+    mockedPlan.mockReturnValue({data: proPlan()});
+  });
+
+  it('on Free says that workouts on the Edge are part of Pro and leads there; on Pro it does not', () => {
+    mockedStatus.mockReturnValue({data: undefined, isLoading: true});
+    mockedPlan.mockReturnValue({data: freePlan()});
+    const {rerender} = render(<GarminIntegrationScreen navigation={navigation} />);
+    fireEvent.press(screen.getByTestId('garmin-pro-note'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Pro', {highlight: 'garmin_workouts'});
+
+    mockedPlan.mockReturnValue({data: proPlan()});
+    rerender(<GarminIntegrationScreen navigation={navigation} />);
+    expect(screen.queryByTestId('garmin-pro-note')).toBeNull();
   });
 
   it('shows both halves: Garmin Connect as a ride source, then the Edge pairing', () => {

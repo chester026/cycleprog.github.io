@@ -1,8 +1,8 @@
 import React from 'react';
 import {Text, View} from 'react-native';
 import {useTranslation} from 'react-i18next';
-import {colors, makeStyles} from '../../theme';
-import {CoachCard, StatusPill} from './CoachCardChrome';
+import {colors, makeStyles, withOpacity} from '../../theme';
+import {CoachCard, LEVEL_GLOW_HEIGHT_PX, StatusPill, levelGlowAccent} from './CoachCardChrome';
 import {ProgressRing} from './ProgressRing';
 import {getEffortLevel, type EffortLevel} from '@bikelab/shared/constants';
 
@@ -12,14 +12,6 @@ import {getEffortLevel, type EffortLevel} from '@bikelab/shared/constants';
 // next to the eyebrow/status pill, on the shared CoachCard chrome.
 // The score → level thresholds are shared with web (EFFORT_SCORE_BUCKETS);
 // this maps a level to the app's copy and ring colours.
-function hexToRgba(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
 const LEVEL_UI: Record<EffortLevel, {key: string; ring: readonly [string, string]}> = {
   recovery: {key: 'rideAnalytics.scoreRecovery', ring: colors.coach.effortRings.recovery},
   easy: {key: 'rideAnalytics.scoreEasy', ring: colors.coach.effortRings.easy},
@@ -36,7 +28,8 @@ export const RideScoreCard: React.FC<{score: number}> = ({score}) => {
   const color = bucket.ring[1];
 
   return (
-    <CoachCard glow={false} style={styles.card}>
+    // The top of the card carries the level's colour, as on the recovery card.
+    <CoachCard accent={levelGlowAccent(color)} glowHeight={LEVEL_GLOW_HEIGHT_PX} style={styles.card}>
       <View style={styles.row}>
         <ProgressRing value={score} colors={bucket.ring} gradientId="effortRing">
           <Text style={styles.scoreNumber}>{score}</Text>
@@ -45,7 +38,7 @@ export const RideScoreCard: React.FC<{score: number}> = ({score}) => {
         <View style={styles.info}>
           <Text style={styles.eyebrow}>{t('rideAnalytics.effortScore')}</Text>
           <View style={styles.pillWrap}>
-            <StatusPill color={color} tint={hexToRgba(color, 0.12)} label={t(bucket.key)} />
+            <StatusPill color={color} tint={withOpacity(color, 0.12)} label={t(bucket.key)} />
           </View>
         </View>
       </View>

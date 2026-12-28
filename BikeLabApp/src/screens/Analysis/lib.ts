@@ -4,27 +4,18 @@
 // directly. Behaviour copied 1:1 from the original inline implementation;
 // see git history on AnalysisScreen.tsx for the pre-extraction version.
 import type {Activity} from '../../types/activity';
-import type {UserProfile} from '@bikelab/shared/types';
+import type {CalendarEvent, MetaGoal, UserProfile} from '@bikelab/shared/types';
 import {
   getDateOfISOWeek,
   getISOWeekNumber,
   getISOYear,
   median,
   computeHrZones,
+  isMetaGoalExpired,
 } from '@bikelab/shared/calc';
-import type {HrZones} from '@bikelab/shared/calc';
-
-// `plan_description`/`weekly_goal_km` are returned by GET /api/user-profile
-// (server/recommendations/index.js) but aren't part of the shared
-// `UserProfileSchema` yet (T-2.2 didn't cover every ad-hoc recommendation
-// field) — the schema is `.passthrough()` so they survive parsing at
-// runtime, just not in the static type. Extending locally here instead of
-// widening the shared schema (out of this task's file ownership) or
-// falling back to `any`.
-export type AnalysisUserProfile = UserProfile & {
-  plan_description?: string | null;
-  weekly_goal_km?: number | null;
-};
+import type {HrZones, VolumeRide} from '@bikelab/shared/calc';
+import {parseDateOnly} from '../Calendar/lib';
+import {isCyclingActivity} from '../../components/ShareStudio/goal/recap';
 
 export type GoalType =
   | 'speed_flat'
@@ -46,25 +37,10 @@ export interface PeriodProgress {
   end: Date;
 }
 
-export interface HeroSummary {
-  totalRides: number;
-  totalKm: number;
-  totalTime: number;
-  totalElevation: number;
-  longRidesCount: number;
-  plan: {rides: number; km: number; long: number};
-  progress: {rides: number; km: number; long: number};
-}
-
-export interface PlanInfo {
-  description: string;
-  details: string;
-}
-
 /** HR zones for the current user (T-3.1): prefer the server-derived value
  * on the profile (`GET /api/user-profile` always sets it); fall back to
  * computing it locally if the profile hasn't loaded yet. */
-export function calculateUserHRZones(userProfile: AnalysisUserProfile | null | undefined): HrZones {
+export function calculateUserHRZones(userProfile: UserProfile | null | undefined): HrZones {
   if (userProfile?.hr_zones?.zones) return userProfile.hr_zones as HrZones;
   return computeHrZones(userProfile || {});
 }
@@ -138,7 +114,7 @@ export function percentForPeriod(
   periodActivities: Activity[],
   startDate: Date,
   endDate: Date,
-  userProfile: AnalysisUserProfile | null | undefined,
+  userProfile: UserProfile | null | undefined,
 ): PeriodProgress {
   const experienceLevel = userProfile?.experience_level || 'intermediate';
   const speedFlatGoal = getGoalOrFallback('speed_flat', experienceLevel);
@@ -279,60 +255,40 @@ export function calculate4WeekPeriods(activities: Activity[]): FourWeekPeriod[] 
   return periods;
 }
 
-export function computeHeroSummary(
-  filteredActivities: Activity[],
-  userProfile: AnalysisUserProfile | null | undefined,
-): HeroSummary | null {
-  if (filteredActivities.length === 0) return null;
-
-  const totalRides = filteredActivities.length;
-  const totalKm = Math.round(
-    filteredActivities.reduce((sum, a) => sum + a.distance / 1000, 0),
-  );
-  const totalTime = Math.round(
-    filteredActivities.reduce((sum, a) => sum + a.moving_time / 3600, 0),
-  );
-  const totalElevation = Math.round(
-    filteredActivities.reduce((sum, a) => sum + a.total_elevation_gain, 0),
-  );
-
-  const longRidesCount = filteredActivities.filter(
-    a => a.distance / 1000 > 70 || a.moving_time / 3600 > 2,
-  ).length;
-
-  const ridesPerCycle = (userProfile?.workouts_per_week || 3) * 4;
-  const kmPerCycle = (userProfile?.weekly_goal_km || 100) * 4;
-  const longRidesPerCycle = 4;
-
-  const plan = {rides: ridesPerCycle, km: kmPerCycle, long: longRidesPerCycle};
-
-  return {
-    totalRides,
-    totalKm,
-    totalTime,
-    totalElevation,
-    longRidesCount,
-    plan,
-    progress: {
-      rides: Math.min(Math.round((totalRides / plan.rides) * 100), 100),
-      km: Math.min(Math.round((totalKm / plan.km) * 100), 100),
-      long: Math.min(Math.round((longRidesCount / plan.long) * 100), 100),
-    },
-  };
+/**
+ * "November", "ноябрь". The totals are compared with the same days of that
+ * month, not the whole of it; the caption names the month alone (owner,
+ * 28.12.2026).
+ */
+export function monthName(date: string, locale: string): string {
+  return parseDateOnly(date).toLocaleDateString(locale, {month: 'long'});
 }
 
-export function computePlanInfo(
-  userProfile: AnalysisUserProfile | null | undefined,
-  t: {balancedPlan: string; hWeek: string; ridesWeek: string},
-): PlanInfo | null {
-  if (!userProfile) return null;
+/** The rider's bike rides as `monthVolume` counts them. */
+export function toVolumeRides(activities: readonly Activity[]): VolumeRide[] {
+  return activities.filter(isCyclingActivity).map(activity => ({
+    date: activity.start_date_local ?? activity.start_date,
+    seconds: activity.moving_time,
+    meters: activity.distance,
+    elevationM: activity.total_elevation_gain,
+  }));
+}
 
-  const description = userProfile.plan_description || t.balancedPlan;
-  const timeAvailable = userProfile.time_available || 5;
-  const ridesPerWeek = userProfile.workouts_per_week || 3;
-
-  return {
-    description,
-    details: `${timeAvailable}${t.hWeek}${ridesPerWeek}${t.ridesWeek}`,
-  };
+/**
+ * The open goals the rider is training for: those with a session ahead in the
+ * calendar, the nearest target date first and the goals without one last. Not
+ * ordered by the next session — the rows would swap places from day to day.
+ */
+export function trainingGoals(
+  goals: readonly MetaGoal[],
+  sessions: readonly CalendarEvent[],
+  today: string,
+): MetaGoal[] {
+  const planned = new Set(
+    sessions.filter(session => session.start_date.slice(0, 10) >= today).map(session => String(session.goal_id)),
+  );
+  const target = (goal: MetaGoal) => goal.target_date ?? '9999';
+  return goals
+    .filter(goal => goal.status === 'active' && !isMetaGoalExpired(goal) && planned.has(String(goal.id)))
+    .sort((a, b) => target(a).localeCompare(target(b)));
 }

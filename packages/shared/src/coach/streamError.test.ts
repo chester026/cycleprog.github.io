@@ -9,6 +9,32 @@ describe('classifyStreamError', () => {
     ).toEqual({ kind: 'budget', resetAt });
   });
 
+  it('recognises the PLAN_LIMIT_REACHED envelope: which limit, its size and when it starts again', () => {
+    const body = {
+      error: 'You have used all 20 coach messages for this month.',
+      code: 'PLAN_LIMIT_REACHED',
+      details: { limit: 'coach_messages', tier: 'free', used: 20, max: 20, reset_at: '2027-01-01T00:00:00.000Z' },
+    };
+    expect(classifyStreamError(JSON.stringify(body))).toEqual({
+      kind: 'plan_limit',
+      limit: 'coach_messages',
+      max: 20,
+      resetAt: '2027-01-01T00:00:00.000Z',
+    });
+  });
+
+  it('a plan limit without numbers still classifies; one without a known limit falls back to its text', () => {
+    expect(
+      classifyStreamError(JSON.stringify({ error: 'Pro only', code: 'PLAN_LIMIT_REACHED', details: { limit: 'race_plan', tier: 'free' } }))
+    ).toEqual({ kind: 'plan_limit', limit: 'race_plan', max: null, resetAt: null });
+    for (const details of [undefined, 'x', {}, { limit: 7 }, { limit: 'something_else' }]) {
+      expect(classifyStreamError(JSON.stringify({ error: 'Pro only', code: 'PLAN_LIMIT_REACHED', details }))).toEqual({
+        kind: 'message',
+        text: 'Pro only',
+      });
+    }
+  });
+
   it("uses another JSON envelope's `error` text verbatim", () => {
     expect(classifyStreamError(JSON.stringify({ error: 'Conversation not found', code: 'CONVERSATION_NOT_FOUND' }))).toEqual({
       kind: 'message',

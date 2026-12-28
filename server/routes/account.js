@@ -1,9 +1,9 @@
-// DELETE /api/account (T-4.1 domain extraction). Moved verbatim from
-// server.js.
+// DELETE /api/account (T-4.1 domain extraction, moved verbatim from
+// server.js) and GET /api/account/plan (docs/plans/pro-accounts.md).
 const express = require('express');
 const router = express.Router();
 const logger = require('../lib/logger');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, requireAdmin } = require('../middleware/auth');
 const { patchAsyncRoutes } = require('../lib/asyncRoutes');
 const stravaOAuth = require('../services/strava/oauth');
 const stravaActivities = require('../services/strava/activities');
@@ -12,8 +12,20 @@ const accountRepo = require('../repositories/account');
 const identityAccounts = require('../services/identity/accounts');
 const { contract: c } = require('@bikelab/shared/api');
 const { contract } = require('../middleware/contract');
+const entitlements = require('../services/entitlements');
 
 patchAsyncRoutes(router);
+
+// The rider's plan, its limits and this month's use — what the clients draw
+// the meters, the locks and the Pro screen from.
+router.get('/plan', authMiddleware, contract(c.account.plan), async (req, res) => {
+  res.json(await entitlements.getAccountPlan(req.user.userId, { isAdmin: req.userRow?.is_admin === true }));
+});
+
+// Admins only: see one's own account as Free or as Pro, from the phone too.
+router.put('/plan/preview', authMiddleware, requireAdmin, contract(c.account.previewPlan), async (req, res) => {
+  res.json(await entitlements.previewPlan(req.user.userId, req.body.tier));
+});
 
 // --- Endpoint для удаления аккаунта пользователем ---
 router.delete('/', authMiddleware, contract(c.account.remove), async (req, res) => {

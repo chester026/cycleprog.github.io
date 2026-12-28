@@ -113,6 +113,17 @@ class HomeView extends WatchUi.View {
         return out;
     }
 
+    // An account whose plan has no workouts on the Edge gets an empty week
+    // marked "lock" (server routes/garmin.js, docs/plans/pro-accounts.md).
+    function weekLocked() as Boolean {
+        var week = _week;
+        if (week == null) {
+            return false;
+        }
+        var lock = week["lock"];
+        return lock instanceof Number && lock == 1;
+    }
+
     // The week is one page, or more when it has more sessions than fit.
     function weekPages() as Number {
         var per = _weekPerPage > 0 ? _weekPerPage : 1;
@@ -307,9 +318,13 @@ class HomeView extends WatchUi.View {
         y += smallH + 12;
 
         if (list.size() == 0) {
-            Ui.left(dc, m, y, Graphics.FONT_SMALL, Ui.fit(dc, Ui.str(Rez.Strings.NoSessions), Graphics.FONT_SMALL, w - 2 * m), Ui.FG);
+            // Empty because the plan has no workouts here, or simply empty.
+            var locked = weekLocked();
+            var line = Ui.str(locked ? Rez.Strings.ProOnly : Rez.Strings.NoSessions);
+            var hint = Ui.str(locked ? Rez.Strings.ProOnlyHint : Rez.Strings.NoSessionsHint);
+            Ui.left(dc, m, y, Graphics.FONT_SMALL, Ui.fit(dc, line, Graphics.FONT_SMALL, w - 2 * m), Ui.FG);
             y += dc.getFontHeight(Graphics.FONT_SMALL) + 2;
-            Ui.left(dc, m, y, Graphics.FONT_XTINY, Ui.str(Rez.Strings.NoSessionsHint), Ui.DIM);
+            Ui.left(dc, m, y, Graphics.FONT_XTINY, hint, Ui.DIM);
             return;
         }
 

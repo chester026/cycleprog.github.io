@@ -4,6 +4,7 @@ import {View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, 
 import {PrimaryButton} from '../components/PrimaryButton';
 import {logger} from '../lib/logger';
 import {useGarminDevices} from '../data/hooks/useGarminDevices';
+import {useAccountPlan} from '../data/hooks/useAccountPlan';
 import {useConfirmGarminPairing, useRemoveGarminDevice} from '../data/hooks/useGarminMutations';
 import type {AppNavigationProp} from '../navigation/types';
 import {makeStyles, useTheme} from '../theme';
@@ -27,6 +28,7 @@ export const GarminIntegrationScreen: React.FC<{navigation: AppNavigationProp}> 
   const theme = useTheme();
   const bottomPadding = useTabBarBottomPadding();
   const devicesQuery = useGarminDevices();
+  const {data: plan} = useAccountPlan();
   const confirmPairing = useConfirmGarminPairing();
   const removeDevice = useRemoveGarminDevice();
   const [code, setCode] = useState('');
@@ -97,6 +99,21 @@ export const GarminIntegrationScreen: React.FC<{navigation: AppNavigationProp}> 
             <Text style={styles.sectionTitle}>{t('garmin.edgeTitle')}</Text>
             <Text style={styles.description}>{t('garmin.description')}</Text>
           </View>
+
+          {/* The week's workouts on the Edge are part of Pro
+              (docs/plans/pro-accounts.md); pairing and the device's other
+              pages are for every plan. */}
+          {plan && !plan.features.garmin_workouts ? (
+            <TouchableOpacity
+              style={[styles.card, styles.proCard]}
+              onPress={() => navigation.navigate('Pro', {highlight: 'garmin_workouts'})}
+              accessibilityRole="button"
+              testID="garmin-pro-note">
+              <Text style={styles.cardTitle}>{t('garmin.workoutsProTitle')}</Text>
+              <Text style={styles.description}>{t('garmin.workoutsProBody')}</Text>
+              <Text style={styles.proLink}>{t('garmin.workoutsProCta')}</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t('garmin.pairTitle')}</Text>
@@ -192,6 +209,8 @@ const styles = makeStyles(theme => ({
     ...theme.shadows.card,
   },
   cardTitle: {fontSize: 18, fontWeight: '800', color: theme.colors.text.primary, marginBottom: 14, letterSpacing: -0.3},
+  proCard: {backgroundColor: theme.colors.accentSurface, borderWidth: 1, borderColor: theme.colors.accentSurfaceBorder},
+  proLink: {fontSize: 15, fontWeight: '700', color: theme.colors.accent, marginTop: theme.spacing[12]},
 
   stepRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 10},
   stepNum: {

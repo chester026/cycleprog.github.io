@@ -803,6 +803,39 @@ input, textarea {
   color: #6c757d;
 }
 
+.user-plan {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.plan-pro {
+  background: #dbe4ff;
+  color: #1c3faa;
+}
+
+.plan-free {
+  background: #e2e3e5;
+  color: #6c757d;
+}
+
+.plan-detail {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+.pro-dialog-text {
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.pro-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .user-count {
   text-align: center;
   font-weight: 500;

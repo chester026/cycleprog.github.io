@@ -7,6 +7,7 @@ import {useChartOverlay} from '../hooks/useChartOverlay';
 import {MetricAnalysisSection} from './analysis/MetricAnalysisSection';
 import {StatCardRow} from './analysis/StatCardRow';
 import {TrendLineChart, RichChartDetail} from './analysis/TrendLineChart';
+import {LockedChart} from './analysis/LockedChart';
 import {ActivityMetricList} from './analysis/ActivityMetricList';
 import type {StatCardConfig, ActivityMetricListItem} from './analysis/types';
 
@@ -42,6 +43,8 @@ interface PowerAnalysisProps {
   onStatsCalculated?: (stats: PowerStats) => void;
   onHelpPress?: (topicId: string) => void;
   trend?: number | null;
+  /** Set when the rider's plan does not include the dynamics chart: it is not computed, and this opens Pro. */
+  onGoPro?: () => void;
 }
 
 interface PowerSummary {
@@ -72,7 +75,7 @@ interface PowerDataItem {
   speed?: string;
 }
 
-export const PowerAnalysis: React.FC<PowerAnalysisProps> = ({activities, summary, onStatsCalculated, onHelpPress, trend}) => {
+export const PowerAnalysis: React.FC<PowerAnalysisProps> = ({activities, summary, onStatsCalculated, onHelpPress, trend, onGoPro}) => {
   const {t} = useTranslation();
   const theme = useTheme();
 
@@ -136,14 +139,15 @@ export const PowerAnalysis: React.FC<PowerAnalysisProps> = ({activities, summary
     return [...powerData].sort((a, b) => b.total - a.total).slice(0, 5);
   }, [powerData]);
 
+  const locked = onGoPro != null;
   const chartData = useMemo(() => {
-    if (!powerData || powerData.length === 0) return null;
+    if (locked || !powerData || powerData.length === 0) return null;
     const sortedByDate = [...powerData]
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .slice(-30);
     const data = sortedByDate.map(d => d.total);
     return {data, activities: sortedByDate};
-  }, [powerData]);
+  }, [powerData, locked]);
 
   const overlay = useChartOverlay();
   const activeActivity =
@@ -203,6 +207,15 @@ export const PowerAnalysis: React.FC<PowerAnalysisProps> = ({activities, summary
       <View style={styles.noteContainer}>
         <Text style={styles.noteText}>💡 {t('powerAnalysis.estimatedHint')}</Text>
       </View>
+
+      {onGoPro ? (
+        <LockedChart
+          testID="power-chart-locked"
+          title={t('powerAnalysis.dynamics')}
+          color={theme.colors.chart.powerAccent}
+          onPress={onGoPro}
+        />
+      ) : null}
 
       {chartData && chartData.data.length > 0 ? <TrendLineChart
           title={t('powerAnalysis.dynamics')}

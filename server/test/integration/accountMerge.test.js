@@ -113,6 +113,23 @@ describe('Strava connect merges a fresh account into the athlete\'s existing one
     expect(await providersOf(old.id)).toEqual(['google']);
   });
 
+  it('carries Pro bought on the fresh account over to the old one', async () => {
+    const old = await stravaAccount();
+    const fresh = await freshAccount({ provider: 'apple' });
+    await pool.query(
+      `INSERT INTO user_entitlements (user_id, source, external_id, product_id, expires_at)
+       VALUES ($1, 'app_store', $2, 'bikelab.pro.monthly', NOW() + interval '30 days')`,
+      [fresh.id, `orig-${fresh.id}`]
+    );
+
+    await connectStrava(fresh, old.athleteId);
+
+    expect(await exists(fresh.id)).toBe(false);
+    const moved = await pool.query('SELECT source, external_id FROM user_entitlements WHERE user_id = $1', [old.id]);
+    expect(moved.rows).toEqual([{ source: 'app_store', external_id: `orig-${fresh.id}` }]);
+    expect((await require('../../services/entitlements').getPlan(old.id)).tier).toBe('pro');
+  });
+
   it('gives the old account the fresh one\'s address when it had none', async () => {
     const old = await stravaAccount();
     const email = `merge-${Date.now()}@example.com`;

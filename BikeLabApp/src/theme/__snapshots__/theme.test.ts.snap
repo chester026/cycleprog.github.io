@@ -274,6 +274,20 @@ exports[`theme matches the color token snapshot 1`] = `
   },
   "nutritionBadgeBg": "#2CAB2A",
   "rideAnalyticsBg": "#111216",
+  "rideScene": {
+    "roadFade": [
+      "rgba(10, 16, 66, 0)",
+      "rgba(10, 16, 66, 0.2)",
+      "rgba(5, 8, 34, 0.6)",
+      "rgba(2, 3, 14, 0.94)",
+    ],
+    "skyFade": [
+      "rgba(4, 8, 40, 0.94)",
+      "rgba(6, 13, 62, 0.7)",
+      "rgba(10, 22, 96, 0.36)",
+      "rgba(10, 22, 96, 0)",
+    ],
+  },
   "score": {
     "good": "#3b82f6",
     "low": "#f97316",
