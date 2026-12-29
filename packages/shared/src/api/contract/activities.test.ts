@@ -89,4 +89,13 @@ describe('activities contract', () => {
     const result = activities.cacheClear.response.safeParse({ success: true, message: 'Activities cache cleared.' });
     expect(result.success).toBe(true);
   });
+
+  it('powerBreakdown accepts a ride whose data could not be read, and only with its note', () => {
+    const unavailable = { activity_id: 920020, source: 'none', note: 'Strava is not linked.' };
+    const { response } = activities.powerBreakdown;
+    expect(response.safeParse({ breakdown: unavailable, insights: null }).success).toBe(true);
+    expect(response.safeParse({ breakdown: { ...unavailable, note: undefined }, insights: null }).success).toBe(false);
+    // A malformed full breakdown does not slip through as an unavailable one.
+    expect(response.safeParse({ breakdown: { ...unavailable, duration_s: 'x' }, insights: null }).success).toBe(false);
+  });
 });
