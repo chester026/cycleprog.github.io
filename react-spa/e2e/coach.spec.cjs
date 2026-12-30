@@ -107,7 +107,7 @@ test.describe('coach chat', () => {
     await page.getByTestId('coach-home-input').fill('Set a goal');
     await page.getByTestId('coach-home-send').click();
 
-    await expect(page.getByText('Building your training plan...')).toBeVisible();
+    await expect(page.getByTestId('coach-chat').getByText('Goal · new', { exact: true })).toBeVisible();
     const card = page.getByTestId('goal-created-card');
     await expect(card).toBeVisible();
     await expect(card).toContainText('Goal created');
