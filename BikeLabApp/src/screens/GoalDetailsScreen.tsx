@@ -22,6 +22,7 @@ import {GoalPlan} from './GoalDetails/GoalPlanCard';
 import {CompleteGoalModal} from './GoalDetails/CompleteGoalModal';
 import {GoalRidesSection} from './GoalDetails/GoalRidesSection';
 import {isMetaGoalExpired} from '@bikelab/shared/calc';
+import {planLimitOfError} from '@bikelab/shared/api';
 import {computeOverallProgress} from './GoalDetails/lib';
 import {useActivities} from '../data/hooks/useActivities';
 import {GoalShareStudioModal} from '../components/ShareStudio';
@@ -111,7 +112,13 @@ export const GoalDetailsScreen: React.FC<GoalDetailsScreenProps> = ({route, navi
         text: t('goalDetails.reopen'),
         onPress: () =>
           reopenMetaGoal.mutate(goalId, {
-            onError: () => Alert.alert(t('common.error'), t('goalDetails.failedReopen')),
+            // Reopening takes one of the plan's active-goal slots
+            // (docs/plans/pro-accounts.md): a refusal for that opens Pro.
+            onError: error => {
+              const limit = planLimitOfError(error);
+              if (limit) navigation.navigate('Pro', {highlight: limit.limit});
+              else Alert.alert(t('common.error'), t('goalDetails.failedReopen'));
+            },
           }),
       },
     ]);

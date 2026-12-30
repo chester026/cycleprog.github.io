@@ -82,4 +82,16 @@ describe('config/index.js', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/JWT_SECRET/);
   });
+
+  it('takes DEV_FORCE_PLAN outside production, empty meaning off', () => {
+    expect(runConfig(validEnv({ DEV_FORCE_PLAN: 'free' })).status).toBe(0);
+    expect(runConfig(validEnv({ DEV_FORCE_PLAN: '' })).status).toBe(0);
+    expect(runConfig(validEnv({ DEV_FORCE_PLAN: 'gold' })).status).toBe(1);
+  });
+
+  it('exits 1 when DEV_FORCE_PLAN is set in production', () => {
+    const result = runConfig(validEnv({ NODE_ENV: 'production', DEV_FORCE_PLAN: 'pro' }));
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/DEV_FORCE_PLAN/);
+  });
 });

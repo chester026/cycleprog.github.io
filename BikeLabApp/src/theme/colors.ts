@@ -151,6 +151,24 @@ export const colors = {
   // the block should read as one even tone, not as a glow (owner, 10.11.2026).
   workoutBlockFade: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.25)'],
 
+  // Veils over the login scene (Login/RideScene), top → bottom. They keep the
+  // white type readable when the pale horizon or a road line passes under it;
+  // both go near black at the screen's edge, as a vignette.
+  rideScene: {
+    skyFade: [
+      'rgba(4, 8, 40, 0.94)',
+      'rgba(6, 13, 62, 0.7)',
+      'rgba(10, 22, 96, 0.36)',
+      'rgba(10, 22, 96, 0)',
+    ],
+    roadFade: [
+      'rgba(10, 16, 66, 0)',
+      'rgba(10, 16, 66, 0.2)',
+      'rgba(5, 8, 34, 0.6)',
+      'rgba(2, 3, 14, 0.94)',
+    ],
+  },
+
   chart: {
     series1: '#274dd3',
     series2: '#10b981',

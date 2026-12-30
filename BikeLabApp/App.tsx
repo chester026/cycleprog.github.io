@@ -52,6 +52,7 @@ import { ChecklistScreen } from './src/screens/ChecklistScreen';
 import { ActivitiesScreen } from './src/screens/ActivitiesScreen';
 import { BikeGarageScreen } from './src/screens/BikeGarageScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { ProScreen } from './src/screens/ProScreen';
 import { logger } from './src/lib/logger';
 import { ThemeProvider } from './src/theme';
 import { initSentry, wrapRootComponent } from './src/monitoring/sentry';
@@ -453,6 +454,11 @@ function App(): React.JSX.Element {
                       <Stack.Screen
                         name="RideAnalytics"
                         component={RideAnalyticsScreen}
+                      />
+                      <Stack.Screen
+                        name="Pro"
+                        component={ProScreen}
+                        options={{ presentation: 'modal' }}
                       />
                     </Stack.Navigator>
                   </ErrorBoundary>

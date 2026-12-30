@@ -40,7 +40,8 @@ function formatLocalTime(iso: string): string {
 /**
  * Turns a raw SSE/HTTP error body into a message safe to show the rider:
  * AI_BUDGET_EXCEEDED becomes the translated "limit reached, resets at
- * HH:mm" line; another envelope's `error` text (or a non-JSON body) is
+ * HH:mm" line; PLAN_LIMIT_REACHED the "this month's messages are used up"
+ * one; another envelope's `error` text (or a non-JSON body) is
  * shown as-is; anything else gets the generic connection message rather
  * than ever the raw envelope.
  */
@@ -49,6 +50,11 @@ export function buildStreamErrorMessage(rawMessage: string | undefined | null): 
   switch (classified.kind) {
     case 'budget':
       return i18n.t('coach.budgetExceeded', {time: formatLocalTime(classified.resetAt)});
+    case 'plan_limit':
+      // The month's messages on the account's plan (docs/plans/pro-accounts.md).
+      // The chat shows its own card with the way to Pro; this is the line
+      // left in the transcript.
+      return i18n.t('coach.planLimitError');
     case 'message':
       return classified.text;
     case 'generic':

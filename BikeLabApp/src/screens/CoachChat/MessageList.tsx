@@ -1,8 +1,10 @@
 // The chat transcript itself — extracted from CoachChatScreen (T-5.x wave 2
 // decomposition). Owns the FlatList + per-row memoization; all message/
 // suggestion state still lives in useCoachChat, passed down as props.
+import type {PlanLimitKind} from '@bikelab/shared/constants';
 import React, {useMemo, useRef, useState} from 'react';
 import {FlatList, ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent, TouchableOpacity, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {ChatMessageBubble} from '../../components/coach/ChatMessageBubble';
 import {SuggestionChips} from './SuggestionChips';
@@ -10,12 +12,14 @@ import {ChatMessage, SuggestionItem} from '../../types/coach';
 import type {Activity} from '../../types/activity';
 import {HealthContext} from '../../utils/healthService';
 import {computeAnalysisMeta, type RichCardKind} from '@bikelab/shared/coach';
-import {makeStyles, useTheme} from '../../theme';
+import {makeStyles, useTheme, withOpacity} from '../../theme';
 import {KEYBOARD_DISMISS_PROPS} from '../../constants/keyboard';
 import {ArrowDownIcon} from '../../assets/img/icons/ArrowDownIcon';
 import {isNearBottom} from './lib';
 
 const TO_BOTTOM_ICON_SIZE_PX = 18;
+const FADE_HEIGHT_PX = 64;
+const FADE_STOPS = [0, 0.55, 1];
 
 interface MessageRowProps {
   message: ChatMessage;
@@ -26,6 +30,7 @@ interface MessageRowProps {
   onCalendarEventPress: () => void;
   onChecklistPress: () => void;
   onProfileMemoryPress: () => void;
+  onProPress?: (limit: PlanLimitKind) => void;
   healthContext?: HealthContext;
   activities?: Activity[];
 }
@@ -43,6 +48,7 @@ const MessageRow = React.memo(function MessageRowComponent({
   onCalendarEventPress,
   onChecklistPress,
   onProfileMemoryPress,
+  onProPress,
   healthContext,
   activities,
 }: MessageRowProps) {
@@ -53,6 +59,7 @@ const MessageRow = React.memo(function MessageRowComponent({
       onCalendarEventPress={onCalendarEventPress}
       onChecklistPress={onChecklistPress}
       onProfileMemoryPress={onProfileMemoryPress}
+      onProPress={onProPress}
       showAnalysisDetails={showAnalysisDetails}
       isFirstAnalysis={isFirstAnalysis}
       allowedCards={allowedCards}
@@ -71,6 +78,8 @@ export interface MessageListProps {
   onCalendarEventPress: () => void;
   onChecklistPress: () => void;
   onProfileMemoryPress: () => void;
+  /** Opens the Pro screen from the row under a reply the plan cut short. */
+  onProPress?: (limit: PlanLimitKind) => void;
   onSuggestionPress: (item: SuggestionItem) => void;
   healthContext?: HealthContext;
   activities?: Activity[];
@@ -85,6 +94,7 @@ export const MessageList: React.FC<MessageListProps> = ({
   onCalendarEventPress,
   onChecklistPress,
   onProfileMemoryPress,
+  onProPress,
   onSuggestionPress,
   healthContext,
   activities,
@@ -144,6 +154,7 @@ export const MessageList: React.FC<MessageListProps> = ({
         onCalendarEventPress={onCalendarEventPress}
         onChecklistPress={onChecklistPress}
         onProfileMemoryPress={onProfileMemoryPress}
+        onProPress={onProPress}
         healthContext={healthContext}
         activities={activities}
       />
@@ -169,6 +180,19 @@ export const MessageList: React.FC<MessageListProps> = ({
           ) : null
         }
       />
+      {/* The transcript dissolves into the white input bar below instead of
+          being cut by its edge — on Free the messages-left line sits right
+          there and read as stuck onto a card (owner, 28.12.2026). */}
+      <LinearGradient
+        colors={[
+          withOpacity(theme.colors.surfaceElevated, 0),
+          withOpacity(theme.colors.surfaceElevated, 0.75),
+          theme.colors.surfaceElevated,
+        ]}
+        locations={FADE_STOPS}
+        style={styles.fade}
+        pointerEvents="none"
+      />
       {showToBottom ? (
         <TouchableOpacity
           style={styles.toBottomButton}
@@ -191,9 +215,16 @@ const styles = makeStyles(theme => ({
     flex: 1,
   },
   // Rows bring their own space above (ChatMessageBubble); the list only
-  // closes the transcript off at the bottom.
+  // keeps the last reply clear of the fade at the bottom.
   listContent: {
-    paddingBottom: theme.spacing[16],
+    paddingBottom: FADE_HEIGHT_PX - theme.spacing[16],
+  },
+  fade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: FADE_HEIGHT_PX,
   },
   // The chips themselves are as they were; the rows no longer bring space
   // below them, so the footer keeps its own distance from the last reply.

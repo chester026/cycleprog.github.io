@@ -81,10 +81,10 @@ describe("RecoveryCard: the level's colour over the top of the card", () => {
   it('washes the top in the colour of the score ring: green when good, red when very low', () => {
     const {rerender} = render(<RecoveryCard context={context} />);
     // 78 is "good": the ring ends in #7CB342.
-    expect(washes()).toEqual([['rgba(124,179,66,0.16)', 'rgba(255,255,255,0)']]);
+    expect(washes()).toEqual([['rgba(124, 179, 66, 0.16)', 'rgba(255,255,255,0)']]);
     rerender(<RecoveryCard context={{...context, recovery_score: 12}} />);
     // "very low": #D84343.
-    expect(washes()).toEqual([['rgba(216,67,67,0.16)', 'rgba(255,255,255,0)']]);
+    expect(washes()).toEqual([['rgba(216, 67, 67, 0.16)', 'rgba(255,255,255,0)']]);
   });
 
   it('stays plain without a score', () => {

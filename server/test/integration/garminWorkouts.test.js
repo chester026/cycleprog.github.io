@@ -56,8 +56,8 @@ describe('garmin week, session and workout file', () => {
 
   beforeAll(async () => {
     ({ app, pool } = await bootstrap());
-    rider = await createUser(pool, app, request);
-    other = await createUser(pool, app, request);
+    rider = await createUser(pool, app, request, { pro: true });
+    other = await createUser(pool, app, request, { pro: true });
     deviceToken = await pairDevice(rider);
     otherDeviceToken = await pairDevice(other);
 

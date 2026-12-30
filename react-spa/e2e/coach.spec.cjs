@@ -56,7 +56,8 @@ test.describe('coach chat', () => {
       { message: 'Plan my week', conversation_id: null, client: 'web' },
     ]);
 
-    await expect(page.getByText('Checking your profile...')).toBeVisible();
+    // A finished step shrinks to its short tag.
+    await expect(page.getByTestId('coach-chat').getByText('Profile', { exact: true })).toBeVisible();
     const reply = page.getByTestId('chat-bubble-assistant');
     await expect(reply).toContainText('Thursday: endurance');
     await expect(reply.locator('strong')).toHaveText('your');
@@ -106,7 +107,7 @@ test.describe('coach chat', () => {
     await page.getByTestId('coach-home-input').fill('Set a goal');
     await page.getByTestId('coach-home-send').click();
 
-    await expect(page.getByText('Building your training plan...')).toBeVisible();
+    await expect(page.getByTestId('coach-chat').getByText('Goal · new', { exact: true })).toBeVisible();
     const card = page.getByTestId('goal-created-card');
     await expect(card).toBeVisible();
     await expect(card).toContainText('Goal created');

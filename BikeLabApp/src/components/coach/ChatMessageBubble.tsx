@@ -27,6 +27,8 @@ import {GoalCompletedCard} from './GoalCompletedCard';
 import {CalendarEventCreatedCard} from './CalendarEventCreatedCard';
 import {ChecklistUpdatedCard} from './ChecklistUpdatedCard';
 import {CoachMemoryCard} from './CoachMemoryCard';
+import {PlanLimitHint} from './PlanLimitHint';
+import type {PlanLimitKind} from '@bikelab/shared/constants';
 import {ProfileUpdatedCard} from './ProfileUpdatedCard';
 import {CalendarPlanCreatedCard} from './CalendarPlanCreatedCard';
 import {SyncToAppleCalendarPrompt} from './SyncToAppleCalendarPrompt';
@@ -111,6 +113,8 @@ export const ChatMessageBubble: React.FC<{
   onCalendarEventPress?: () => void;
   onChecklistPress?: () => void;
   onProfileMemoryPress?: () => void;
+  /** Opens the Pro screen from the row under a reply the account's plan cut short (PlanLimitHint). */
+  onProPress?: (limit: PlanLimitKind) => void;
   /**
    * The vs-baseline/similar-ride/skills-delta cards are withheld the FIRST
    * time get_activity_analysis returns them in a conversation — just the
@@ -154,6 +158,7 @@ export const ChatMessageBubble: React.FC<{
   onCalendarEventPress,
   onChecklistPress,
   onProfileMemoryPress,
+  onProPress,
   showAnalysisDetails,
   isFirstAnalysis,
   allowedCards,
@@ -395,6 +400,7 @@ export const ChatMessageBubble: React.FC<{
           <ProfileUpdatedCard key={i} updated={updated} />
         ))}
       </CardGroup>
+      {isUser ? null : <PlanLimitHint toolCalls={message.toolCalls} streaming={message.streaming} onPress={onProPress} />}
     </View>
   );
 };

@@ -1,16 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   useAdminUsers,
   useUnlinkAdminUserStrava,
   useDeleteAdminUser,
 } from '../../data/hooks';
 import { useConfirm, useToast, Loader } from '../../ui';
+import ProDialog from './ProDialog';
 
 /**
  * "Users" admin tab — list, unlink Strava, delete (T-6.3, split out of the
  * 852-line AdminPage.jsx). `window.confirm` calls are replaced by
  * `useConfirm` (danger styling on the destructive delete) per GUIDE-6.md;
  * the old inline notification banners are replaced by `useToast`.
+ *
+ * The Plan column and the star button are the account plans
+ * (docs/plans/pro-accounts.md): until there are purchases, ProDialog is how
+ * a rider becomes Pro.
  */
 export default function UsersTab() {
   const { data: usersData, isLoading } = useAdminUsers();
@@ -19,8 +24,10 @@ export default function UsersTab() {
   const deleteAdminUser = useDeleteAdminUser();
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
+  const [proUser, setProUser] = useState(null);
 
   const formatDT = (dt) => new Date(dt).toLocaleString('en-GB');
+  const formatDay = (dt) => new Date(dt).toLocaleDateString('en-GB');
 
   const unlinkUserStrava = async (userId, userEmail) => {
     const ok = await confirm({
@@ -74,6 +81,7 @@ export default function UsersTab() {
   return (
     <div id="users-tab-block">
       {confirmDialog}
+      <ProDialog user={proUser} onClose={() => setProUser(null)} />
       <div className="admin-section">
         <h2>👥 User Management</h2>
         <p>Manage application users, unlink Strava accounts, and delete users with all related data.</p>
@@ -95,6 +103,10 @@ export default function UsersTab() {
             <span className="stat-label">Without Strava:</span>
             <span className="stat-value">{users.filter((u) => !u.has_strava_token).length}</span>
           </div>
+          <div className="stat-item">
+            <span className="stat-label">Pro:</span>
+            <span className="stat-value">{users.filter((u) => u.plan === 'pro').length}</span>
+          </div>
         </div>
 
         <div className="users-table-container">
@@ -106,6 +118,8 @@ export default function UsersTab() {
                 <th>Verified</th>
                 <th>Strava ID</th>
                 <th>Level</th>
+                <th>Plan</th>
+                <th title="Messages to the coach this month">Coach</th>
                 <th>Rides</th>
                 <th>Goals</th>
                 <th>Events</th>
@@ -137,11 +151,27 @@ export default function UsersTab() {
                       {user.experience_level || '—'}
                     </span>
                   </td>
+                  <td className="user-plan">
+                    <span className={`level-badge plan-${user.plan === 'pro' ? 'pro' : 'free'}`}>{user.plan === 'pro' ? 'Pro' : 'Free'}</span>
+                    {user.plan === 'pro' && (
+                      <span className="plan-detail">
+                        {user.pro_source === 'staff' ? 'admin' : user.pro_expires_at ? `until ${formatDay(user.pro_expires_at)}` : 'no end date'}
+                      </span>
+                    )}
+                  </td>
+                  <td className="user-count">{user.coach_messages_month || 0}</td>
                   <td className="user-count">{user.rides_count || 0}</td>
                   <td className="user-count">{user.goals_count || 0}</td>
                   <td className="user-count">{user.events_count || 0}</td>
                   <td className="user-date">{user.created_at ? formatDT(user.created_at) : '—'}</td>
                   <td className="user-actions">
+                    <button type="button"
+                      className="user-action-btn pro-btn"
+                      onClick={() => setProUser(user)}
+                      title="Pro"
+                    >
+                      ⭐
+                    </button>
                     {user.has_strava_token && (
                       <button type="button"
                         className="user-action-btn unlink-btn"

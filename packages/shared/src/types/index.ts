@@ -22,3 +22,4 @@ export * from './power.js';
 export * from './coach.js';
 export * from './coachNotes.js';
 export * from './coachUi.js';
+export * from './plan.js';

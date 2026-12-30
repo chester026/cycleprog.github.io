@@ -54,8 +54,27 @@ const AdminUserRowSchema = z
     strava_id: z.union([z.string(), z.number()]).nullable(),
     has_strava_token: z.boolean().nullable(),
     created_at: z.union([z.string(), z.date()]).nullable(),
+    // The account's plan (docs/plans/pro-accounts.md): `pro` through an
+    // entitlement or as an admin; `pro_expires_at` null = no end date.
+    plan: z.enum(['free', 'pro']).optional(),
+    pro_source: z.string().nullable().optional(),
+    pro_expires_at: z.union([z.string(), z.date()]).nullable().optional(),
   })
   .passthrough();
+
+// PUT /api/admin/users/:userId/pro — `expires_at` omitted or null = Pro
+// until it is taken back.
+const GrantProBodySchema = z.object({
+  expires_at: z.string().datetime({ offset: true }).nullable().optional(),
+  note: z.string().max(500).optional(),
+});
+
+const UserPlanSummarySchema = z.object({
+  success: z.boolean(),
+  plan: z.enum(['free', 'pro']),
+  pro_source: z.string().nullable(),
+  pro_expires_at: z.union([z.string(), z.date()]).nullable(),
+});
 
 export const admin = {
   syncStatus: defineEndpoint({
@@ -120,6 +139,27 @@ export const admin = {
     }),
     auth: true,
     admin: true,
+  }),
+
+  grantPro: defineEndpoint({
+    method: 'PUT',
+    path: '/api/admin/users/:userId/pro',
+    params: UserIdParamsSchema,
+    body: GrantProBodySchema,
+    response: UserPlanSummarySchema,
+    auth: true,
+    admin: true,
+    summary: 'Give a rider Pro by hand, with or without an end date (replaces an earlier hand-given one).',
+  }),
+
+  revokePro: defineEndpoint({
+    method: 'DELETE',
+    path: '/api/admin/users/:userId/pro',
+    params: UserIdParamsSchema,
+    response: UserPlanSummarySchema,
+    auth: true,
+    admin: true,
+    summary: 'Take back hand-given Pro. A store subscription is not touched.',
   }),
 
   aiUsage: defineEndpoint({

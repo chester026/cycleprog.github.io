@@ -32,6 +32,12 @@ async function metaGoalOwnedByUser(userId, metaGoalId, db = pool) {
   return result.rows.length > 0;
 }
 
+/** 'active' | 'completed' | …, or null when the goal is not this rider's. */
+async function getMetaGoalStatus(userId, metaGoalId, db = pool) {
+  const result = await db.query('SELECT status FROM meta_goals WHERE id = $1 AND user_id = $2', [metaGoalId, userId]);
+  return result.rows[0]?.status ?? null;
+}
+
 async function insertGoal(userId, {
   title, description, target_value, current_value, unit, goal_type, period,
   hr_threshold, duration_threshold, vo2max_value, meta_goal_id,
@@ -342,6 +348,7 @@ module.exports = {
   listGoalsOrderedByPriority,
   getGoal,
   metaGoalOwnedByUser,
+  getMetaGoalStatus,
   insertGoal,
   updateGoal,
   updateGoalVO2max,

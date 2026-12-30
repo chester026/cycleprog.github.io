@@ -109,6 +109,12 @@ npm run lint:dup                                                       # jscpd, 
 - Don't add npm dependencies casually; when you do, root `npm install` (or `BikeLabApp npm install` +
   `pod install` for native modules) and mention it in the PR/report.
 - Never add binary files through an agent; never touch `react-spa/src/assets/img/**` programmatically.
+- Account plans (Free / Pro, `docs/plans/pro-accounts.md`, 12/2026): what a plan allows is ONE table,
+  `PLAN_LIMITS` in `packages/shared/src/constants/plans.ts` — never a number in a route or a screen. A
+  new limited feature = a row there, a gate from `server/middleware/plan.js` (or
+  `services/coachPlanGuard.js` for a coach tool), and a refusal through `entitlements.planLimitError`
+  (402 `PLAN_LIMIT_REACHED`). Clients only draw what `GET /api/account/plan` says; they never decide.
+  Integration tests that need more than Free allows create the rider with `createUser(…, {pro: true})`.
 - Owner decisions already made (don't relitigate): sign-in moves to Apple / Google with Strava as an
   integration (`docs/plans/auth-providers.md`, 11/2026) — until that plan's cutover the Strava login
   flow stays exactly as it is, the store build depends on it;

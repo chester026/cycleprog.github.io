@@ -27,6 +27,10 @@ const users = [
     goals_count: 2,
     events_count: 0,
     created_at: '2024-01-01T00:00:00Z',
+    plan: 'pro',
+    pro_source: 'admin',
+    pro_expires_at: '2027-06-14T00:00:00Z',
+    coach_messages_month: 37,
   },
   {
     id: 2,
@@ -39,6 +43,10 @@ const users = [
     goals_count: 0,
     events_count: 0,
     created_at: '2024-02-01T00:00:00Z',
+    plan: 'free',
+    pro_source: null,
+    pro_expires_at: null,
+    coach_messages_month: 4,
   },
 ];
 
@@ -108,6 +116,77 @@ describe('UsersTab', () => {
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         expect.objectContaining({ method: 'DELETE', path: '/api/admin/users/:userId' }),
+        { params: { userId: 1 } },
+      ),
+    );
+  });
+
+  it('shows each account’s plan and this month’s coach messages', async () => {
+    call.mockResolvedValueOnce({ users });
+
+    renderUsersTab();
+
+    const proRow = (await screen.findByText('rider1@example.com')).closest('tr');
+    expect(proRow).toHaveTextContent('Pro');
+    expect(proRow).toHaveTextContent('until 14/06/2027');
+    expect(proRow).toHaveTextContent('37');
+    const freeRow = screen.getByText('rider2@example.com').closest('tr');
+    expect(freeRow).toHaveTextContent('Free');
+    expect(screen.getByText('Pro:').nextSibling).toHaveTextContent('1');
+  });
+
+  it('gives a Free rider Pro for the chosen time', async () => {
+    call.mockResolvedValueOnce({ users });
+
+    renderUsersTab();
+
+    await screen.findByText('rider2@example.com');
+    fireEvent.click(screen.getAllByTitle('Pro')[1]);
+    expect(await screen.findByText(/is on the Free plan/)).toBeInTheDocument();
+    // Nothing to take back on Free.
+    expect(screen.queryByRole('button', { name: 'Take Pro back' })).not.toBeInTheDocument();
+
+    call
+      .mockResolvedValueOnce({ success: true, plan: 'pro', pro_source: 'admin', pro_expires_at: null }) // PUT …/pro
+      .mockResolvedValueOnce({ users }); // refetch after invalidation
+    const before = Date.now();
+    fireEvent.click(screen.getByRole('button', { name: '1 month' }));
+
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'PUT', path: '/api/admin/users/:userId/pro' }),
+        { params: { userId: 2 }, body: { expires_at: expect.any(String) } },
+      ),
+    );
+    const sent = call.mock.calls.find(([def]) => def.method === 'PUT')[1].body.expires_at;
+    const days = (new Date(sent).getTime() - before) / 86400000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+    await waitFor(() => expect(screen.queryByText(/is on the Free plan/)).not.toBeInTheDocument());
+  });
+
+  it('gives Pro with no end date, and takes hand-given Pro back', async () => {
+    call.mockResolvedValueOnce({ users });
+
+    renderUsersTab();
+
+    await screen.findByText('rider1@example.com');
+    fireEvent.click(screen.getAllByTitle('Pro')[0]);
+    expect(await screen.findByText(/is Pro until 14\/06\/2027 \(admin\)/)).toBeInTheDocument();
+
+    call.mockResolvedValueOnce({ success: true, plan: 'pro', pro_source: 'admin', pro_expires_at: null }).mockResolvedValueOnce({ users });
+    fireEvent.click(screen.getByRole('button', { name: 'No end date' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT' }), { params: { userId: 1 }, body: { expires_at: null } }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'No end date' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getAllByTitle('Pro')[0]);
+    call.mockResolvedValueOnce({ success: true, plan: 'free', pro_source: null, pro_expires_at: null }).mockResolvedValueOnce({ users });
+    fireEvent.click(await screen.findByRole('button', { name: 'Take Pro back' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'DELETE', path: '/api/admin/users/:userId/pro' }),
         { params: { userId: 1 } },
       ),
     );

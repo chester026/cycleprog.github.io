@@ -16,6 +16,9 @@ import {signOut} from '../auth/session';
 import {SvgXml} from 'react-native-svg';
 import {logger} from '../lib/logger';
 import {useProfile} from '../data/hooks/useProfile';
+import {useAccountPlan} from '../data/hooks/useAccountPlan';
+import {PlanCard} from './Profile/PlanCard';
+import {PlanPreviewSwitch} from './Profile/PlanPreviewSwitch';
 import type {AppNavigationProp} from '../navigation/types';
 import {makeStyles, useTheme} from '../theme';
 import {useTabBarBottomPadding} from '../hooks/useTabBarBottomPadding';
@@ -35,6 +38,7 @@ export const ProfileScreen: React.FC<{navigation: AppNavigationProp}> = ({naviga
   // query/cache entry like every other profile consumer.
   const profileQuery = useProfile();
   const profile = profileQuery.data ?? null;
+  const {data: plan} = useAccountPlan();
 
   const handleLanguageToggle = () => {
     const newLang = i18n.language === 'ru' ? 'en' : 'ru';
@@ -143,6 +147,9 @@ export const ProfileScreen: React.FC<{navigation: AppNavigationProp}> = ({naviga
             </Text> : null}
         </View>
       </View>
+
+      <PlanCard plan={plan} onPress={() => navigation.navigate('Pro')} />
+      {profile?.is_admin ? <PlanPreviewSwitch plan={plan} /> : null}
 
       {/* Settings Sections */}
       <SectionHeader title={t('profile.generalSettings')} />

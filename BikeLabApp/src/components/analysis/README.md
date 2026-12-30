@@ -53,6 +53,9 @@ different — see `FTPAnalysis.tsx`'s own `statItem`/`statValue` styles.
   detail overlay's top offset) is a prop. `SimpleChartDetail` (Heart/Speed/
   Cadence's "Week{n}"/"Activity{n}" pill) and `RichChartDetail` (Power's
   name+date+value+pills overlay) are exported from the same file.
+- **`LockedChart`** — stands in for a chart the plan does not include
+  (`features.analysis_charts`): title, a fixed drawing under blur, "Go Pro".
+  The wrapper gets `onGoPro` and skips computing that chart's data.
 - **`ActivityMetricList`** — Power's Top-5 cards; unused by the other four.
 - **`useChartOverlay`** (`src/hooks/useChartOverlay.tsx`, unchanged) — one
   instance per chart that needs scrub-to-reveal, created by the wrapper and

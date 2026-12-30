@@ -4,6 +4,8 @@ import {makeStyles} from '../theme';
 
 interface TrendBadgeProps {
   value?: number | null;
+  /** Printed right after the number, e.g. "%". */
+  unit?: string;
 }
 
 // Diff vs the previous period — triangle + colored text, no background.
@@ -12,12 +14,12 @@ interface TrendBadgeProps {
 // solid-background pill each of PowerAnalysis / HeartAnalysis /
 // CadenceAnalysis / GarageScreen used to draw with its own copy-pasted
 // TrendBadge. This is the one shared version all four now import.
-export const TrendBadge: React.FC<TrendBadgeProps> = ({value}) => {
+export const TrendBadge: React.FC<TrendBadgeProps> = ({value, unit = ''}) => {
   if (value === undefined || value === null || value === 0) return null;
   const positive = value > 0;
   return (
     <Text style={[styles.trend, positive ? styles.trendPositive : styles.trendNegative]}>
-      {positive ? '▲' : '▼'} {Math.abs(value)}
+      {positive ? '▲' : '▼'} {Math.abs(value)}{unit}
     </Text>
   );
 };

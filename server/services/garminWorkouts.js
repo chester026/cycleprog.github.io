@@ -134,6 +134,12 @@ function isSession(event) {
   return event.type === 'planned_ride' || (event.type === 'event' && blocksOf(event).length > 0);
 }
 
+/** The week of an account whose plan has no workouts on the Edge: empty, and marked so. */
+function lockedWeek(from) {
+  if (!isValidDateString(from)) throw new ApiError(400, 'VALIDATION_ERROR', 'from must be a date, YYYY-MM-DD');
+  return { v: 1, from, days: [], lock: 1 };
+}
+
 async function buildWeek(userId, from) {
   if (!isValidDateString(from)) throw new ApiError(400, 'VALIDATION_ERROR', 'from must be a date, YYYY-MM-DD');
   const events = await calendarRepo.listEvents(userId, { from, to: addDaysStr(from, WEEK_DAYS - 1) });
@@ -168,4 +174,4 @@ async function buildSessionFit(userId, id) {
   return { buffer, filename: `bikelab-${Number(event.id)}.fit` };
 }
 
-module.exports = { buildWeek, buildSession, buildSessionFit, mapWeek, mapSession, deviceText, versionOf, workoutName, WEEK_DAYS, MAX_SESSIONS, TITLE_MAX, CUE_MAX };
+module.exports = { buildWeek, lockedWeek, buildSession, buildSessionFit, mapWeek, mapSession, deviceText, versionOf, workoutName, WEEK_DAYS, MAX_SESSIONS, TITLE_MAX, CUE_MAX };

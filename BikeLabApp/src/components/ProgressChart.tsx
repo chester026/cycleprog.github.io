@@ -4,6 +4,7 @@ import {useTranslation} from 'react-i18next';
 import {getDateLocaleShort} from '../i18n/dateLocale';
 import {LineChart} from 'react-native-gifted-charts';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import {CardEyebrow} from './CardEyebrow';
 import {makeStyles, useTheme, withOpacity, type Theme} from '../theme';
 
 interface ProgressData {
@@ -145,143 +146,138 @@ export const ProgressChart: React.FC<ProgressChartProps> = ({data, onHelpPress})
   }
 
   return (
-    <View
-      style={styles.container}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={clearInteraction}
-      onTouchCancel={clearInteraction}>
-      {/* Detail header — Strava-style: updates when scrubbing the chart */}
-      <View style={[styles.header, isInteracting && styles.headerActive]}>
-        <View style={styles.scoreRow}>
-          <View style={styles.scoreValueContainer}>
-            <Text style={styles.scoreValue}>{displayScore}</Text>
-            <Text style={styles.scoreUnit}>efr</Text>
-           
-            {displayDelta !== null && (
-              <Text
-                style={[
-                  styles.scoreDelta,
-                  displayDelta >= 0
-                    ? styles.deltaPositive
-                    : styles.deltaNegative,
-                ]}>
-                {displayDelta >= 0 ? '▲' : '▼'} {Math.abs(displayDelta)}%
-              </Text>
-            )}
-          </View>
-          <View style={styles.periodInfo}>
-            {isInteracting ? <Text style={styles.blockLabel}>{t('progress.blockLabel', {index: displayIndex + 1})}</Text> : null}
-            <Text style={styles.periodText}>
-              {isInteracting ? '' : t('progress.period')}
-              {formatDate(displayPeriod.start)} –{' '}
-              {formatDate(displayPeriod.end)}
+    <View style={styles.container}>
+      <View style={styles.heading}>
+        <View style={styles.headingRow}>
+          <CardEyebrow>{t('progress.effortRate')}</CardEyebrow>
+          <View style={[styles.categoryBadge, {borderColor: displayCategory.color}]}>
+            <Text style={[styles.categoryText, {color: displayCategory.color}]}>
+              {t(`progress.${displayCategory.labelKey}`)}
             </Text>
           </View>
+          {onHelpPress ? (
+            <TouchableOpacity
+              style={styles.helpButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('progress.effortRate')}
+              onPress={() => onHelpPress('effort_rate')}
+              hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
+              <Text style={styles.helpIcon}>?</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
-
+        <Text style={styles.description}>{t('progress.effortRateHint')}</Text>
       </View>
 
-      {/* Chart + overlay breakdown */}
-      <View style={styles.chartWrapper}>
-        {/* Breakdown overlay — floats on top of chart, no layout shift */}
-        {isInteracting ? <View style={styles.breakdownOverlay}>
-            {(displayPeriod.all || []).map((value: number, idx: number) => (
-              <View key={idx} style={styles.breakdownItem}>
+      <View
+        onTouchStart={handleTouchStart}
+        onTouchEnd={clearInteraction}
+        onTouchCancel={clearInteraction}>
+        {/* Detail header — Strava-style: updates when scrubbing the chart */}
+        <View style={[styles.header, isInteracting && styles.headerActive]}>
+          <View style={styles.scoreRow}>
+            <View style={styles.scoreValueContainer}>
+              <Text style={styles.scoreValue}>{displayScore}</Text>
+              <Text style={styles.scoreUnit}>efr</Text>
+
+              {displayDelta !== null && (
                 <Text
                   style={[
-                    styles.breakdownValue,
-                    {color: getValueColor(value, theme)},
+                    styles.scoreDelta,
+                    displayDelta >= 0
+                      ? styles.deltaPositive
+                      : styles.deltaNegative,
                   ]}>
-                  {value}%
+                  {displayDelta >= 0 ? '▲' : '▼'} {Math.abs(displayDelta)}%
                 </Text>
-                <Text style={styles.breakdownLabel}>
-                  {BREAKDOWN_LABEL_KEYS[idx] ? t(`progress.${BREAKDOWN_LABEL_KEYS[idx]}`) : ''}
-                </Text>
-              </View>
-            ))}
-          </View> : null}
-
-        <View style={styles.chartContainer}>
-        <LineChart
-          data={data.map((item, index) => ({
-            value: item.avg,
-            label: `${index + 1}`,
-            index: index,
-          }))}
-          width={screenWidth - 2}
-          height={180}
-          maxValue={100}
-          noOfSections={4}
-          curved
-          areaChart
-          startFillColor={theme.colors.chart.progressLine}
-          startOpacity={0.4}
-          endOpacity={0.2}
-          spacing={Math.floor(
-            (screenWidth - 80) / Math.max(data.length - 1, 1),
-          )}
-          color={theme.colors.chart.progressLine}
-          thickness={3}
-          hideDataPoints={false}
-          dataPointsColor={theme.colors.chart.progressLine}
-          dataPointsRadius={1}
-          textColor1={theme.colors.chart.axisTextLight}
-          textFontSize={11}
-          xAxisColor={theme.colors.chart.axisLineLight}
-          yAxisColor="transparent"
-          xAxisThickness={0.5}
-          yAxisThickness={0}
-          rulesColor={theme.colors.chart.axisLineLight}
-          rulesThickness={0.5}
-          yAxisTextStyle={axisTextStyle}
-          xAxisLabelTextStyle={axisTextStyle}
-          hideRules={false}
-          showVerticalLines={false}
-          verticalLinesColor="transparent"
-          initialSpacing={10}
-          endSpacing={10}
-          pointerConfig={{
-            pointerStripHeight: 160,
-            pointerStripColor: theme.colors.chart.progressLine,
-            pointerStripWidth: 2,
-            pointerColor: theme.colors.chart.progressLine,
-            radius: 6,
-            pointerLabelWidth: 0,
-            pointerLabelHeight: 0,
-            activatePointersOnLongPress: false,
-            autoAdjustPointerLabelPosition: false,
-            pointerLabelComponent: renderPointerLabel,
-          }}
-        />
-        </View>
-      </View>
-
-      {/* Footer */}
-      <View style={styles.footer}>
-        <View style={styles.effortRateContainer}>
-          <View style={styles.categoryRow}>
-            <Text style={styles.categoryLabel}>{t('progress.effortRate')}</Text>
-            <View
-              style={[
-                styles.categoryBadge,
-                {borderColor: displayCategory.color},
-              ]}>
-              <Text
-                style={[styles.categoryText, {color: displayCategory.color}]}>
-                {t(`progress.${displayCategory.labelKey}`)}
+              )}
+            </View>
+            <View style={styles.periodInfo}>
+              {isInteracting ? <Text style={styles.blockLabel}>{t('progress.blockLabel', {index: displayIndex + 1})}</Text> : null}
+              <Text style={styles.periodText}>
+                {isInteracting ? '' : t('progress.period')}
+                {formatDate(displayPeriod.start)} –{' '}
+                {formatDate(displayPeriod.end)}
               </Text>
             </View>
-            {onHelpPress ? <TouchableOpacity
-                style={styles.helpButton}
-                onPress={() => onHelpPress('effort_rate')}
-                hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
-                <Text style={styles.helpIcon}>?</Text>
-              </TouchableOpacity> : null}
+          </View>
+
+        </View>
+
+        {/* Chart + overlay breakdown */}
+        <View style={styles.chartWrapper}>
+          {/* Breakdown overlay — floats on top of chart, no layout shift */}
+          {isInteracting ? <View style={styles.breakdownOverlay}>
+              {(displayPeriod.all || []).map((value: number, idx: number) => (
+                <View key={idx} style={styles.breakdownItem}>
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      {color: getValueColor(value, theme)},
+                    ]}>
+                    {value}%
+                  </Text>
+                  <Text style={styles.breakdownLabel}>
+                    {BREAKDOWN_LABEL_KEYS[idx] ? t(`progress.${BREAKDOWN_LABEL_KEYS[idx]}`) : ''}
+                  </Text>
+                </View>
+              ))}
+            </View> : null}
+
+          <View style={styles.chartContainer}>
+          <LineChart
+            data={data.map((item, index) => ({
+              value: item.avg,
+              label: `${index + 1}`,
+              index: index,
+            }))}
+            width={screenWidth - 18}
+            height={180}
+            maxValue={100}
+            noOfSections={4}
+            curved
+            areaChart
+            startFillColor={theme.colors.chart.progressLine}
+            startOpacity={0.4}
+            endOpacity={0.2}
+            spacing={Math.floor(
+              (screenWidth - 96) / Math.max(data.length - 1, 1),
+            )}
+            color={theme.colors.chart.progressLine}
+            thickness={3}
+            hideDataPoints={false}
+            dataPointsColor={theme.colors.chart.progressLine}
+            dataPointsRadius={1}
+            textColor1={theme.colors.chart.axisTextLight}
+            textFontSize={11}
+            xAxisColor={theme.colors.chart.axisLineLight}
+            yAxisColor="transparent"
+            xAxisThickness={0.5}
+            yAxisThickness={0}
+            rulesColor={theme.colors.chart.axisLineLight}
+            rulesThickness={0.5}
+            yAxisTextStyle={axisTextStyle}
+            xAxisLabelTextStyle={axisTextStyle}
+            hideRules={false}
+            showVerticalLines={false}
+            verticalLinesColor="transparent"
+            initialSpacing={10}
+            endSpacing={10}
+            pointerConfig={{
+              pointerStripHeight: 160,
+              pointerStripColor: theme.colors.chart.progressLine,
+              pointerStripWidth: 2,
+              pointerColor: theme.colors.chart.progressLine,
+              radius: 6,
+              pointerLabelWidth: 0,
+              pointerLabelHeight: 0,
+              activatePointersOnLongPress: false,
+              autoAdjustPointerLabelPosition: false,
+              pointerLabelComponent: renderPointerLabel,
+            }}
+          />
           </View>
         </View>
-        <Text style={styles.description}>
-          {t('progress.effortRateHint')}
-        </Text>
       </View>
     </View>
   );
@@ -289,20 +285,14 @@ export const ProgressChart: React.FC<ProgressChartProps> = ({data, onHelpPress})
 
 const styles = makeStyles(theme => ({
   container: {
-    backgroundColor: theme.colors.surfaceLight,
     padding: 16,
-    overflow: 'visible',
-    zIndex: 1,
-    paddingBottom: 28,
-    paddingTop: 20,
     marginBottom: 8,
-    marginHorizontal: 8,
-    borderRadius: 30,
-    shadowColor: theme.colors.black,
-    shadowOffset: {width: 18, height: 20},
-    shadowOpacity: 0.9,
-    shadowRadius: 20,
-    elevation: 3,
+    marginHorizontal: 16,
+    borderRadius: theme.radii.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceElevated,
+    ...theme.shadows.card,
   },
   helpButton: {
     width: 20,
@@ -311,7 +301,7 @@ const styles = makeStyles(theme => ({
     backgroundColor: withOpacity(theme.colors.black, 0.08),
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
+    marginLeft: 'auto',
   },
   helpIcon: {
     fontSize: 12,
@@ -401,7 +391,7 @@ const styles = makeStyles(theme => ({
     gap: 8,
     paddingHorizontal: 2,
     paddingVertical: 6,
-    backgroundColor: withOpacity(theme.colors.surfaceLight, 0.92),
+    backgroundColor: withOpacity(theme.colors.surfaceElevated, 0.92),
   },
   breakdownItem: {
     flex: 1,
@@ -422,33 +412,21 @@ const styles = makeStyles(theme => ({
 
   // Chart
   chartContainer: {
-    marginBottom: 16,
     paddingHorizontal: 16,
     marginLeft: -24,
     overflow: 'visible',
     zIndex: 100,
   },
 
-  // Footer
-  footer: {
-    marginTop: 8,
-    gap: 8,
+  // The card's own heading
+  heading: {
+    marginBottom: theme.spacing[12],
+    gap: theme.spacing[4],
   },
-  effortRateContainer: {
+  headingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  categoryLabel: {
-    fontSize: 14,
-    color: theme.colors.text.primary,
-    fontWeight: '600',
+    gap: theme.spacing[8],
   },
   categoryBadge: {
     paddingHorizontal: 8,
@@ -461,8 +439,8 @@ const styles = makeStyles(theme => ({
     fontWeight: '700',
   },
   description: {
-    fontSize: 12,
-    color: theme.colors.text.secondary,
-    lineHeight: 18,
+    fontSize: theme.typography.fontSize.sm,
+    color: theme.colors.text.muted,
+    lineHeight: 16,
   },
 }));

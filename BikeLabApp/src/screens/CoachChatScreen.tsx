@@ -43,6 +43,9 @@ import {
   suggestionLanguage,
 } from './CoachChat/lib';
 import {useGarminConnectSync} from '../data/hooks/useGarminMutations';
+import {useAccountPlan} from '../data/hooks/useAccountPlan';
+import type {PlanLimitKind} from '@bikelab/shared/constants';
+import {PlanLimitCard, PlanMeterLine, coachMessagesUsedUp} from './CoachChat/PlanBar';
 import {logger} from '../lib/logger';
 import {makeStyles, useTheme, withOpacity} from '../theme';
 import {useTabBarBottomPadding} from '../hooks/useTabBarBottomPadding';
@@ -97,6 +100,14 @@ export const CoachChatScreen: React.FC = () => {
   // already cached (see AppleHealthScreen for the actual connect flow).
   const {healthContext} = useHealthData();
 
+  // The account's plan (docs/plans/pro-accounts.md): the messages left this
+  // month, and what Free does not have. The server enforces all of it; here
+  // it only decides what to draw and when to open the Pro screen instead of
+  // sending a request that would be refused.
+  const {data: plan} = useAccountPlan();
+  const messagesUsedUp = coachMessagesUsedUp(plan);
+  const openPro = useCallback((highlight: PlanLimitKind) => navigation.navigate('Pro', {highlight}), [navigation]);
+
   const [view, setView] = useState<CoachView>('list');
   // The tab switcher lives where the static "AI Coach" title used to sit, in
   // the home/list header only — once inside an actual conversation (view ===
@@ -111,7 +122,7 @@ export const CoachChatScreen: React.FC = () => {
   // guard didn't re-fire since the screen never remounted, so the second
   // ride's prompt/conversation silently never opened. Tracks every
   // requestId this screen instance has already handled, whichever of the
-  // two effects below it belongs to.
+  // effects below it belongs to.
   const handledRequestIdsRef = useRef<Set<number>>(new Set());
   const {data: activitiesData} = useActivities();
   const activities = activitiesData ?? [];
@@ -258,9 +269,13 @@ export const CoachChatScreen: React.FC = () => {
   // no-op until the user connects via AppleHealthScreen.
   const sendMessageWithHealth = useCallback(
     (text: string, options?: {hiddenContext?: string; revealDetail?: SuggestionItem['detail']}) => {
+      if (messagesUsedUp) {
+        openPro('coach_messages');
+        return;
+      }
       sendMessage(text, {...options, healthContext});
     },
-    [sendMessage, healthContext],
+    [sendMessage, healthContext, messagesUsedUp, openPro],
   );
 
   const handleOpenConversation = async (conversation: ConversationSummary) => {
@@ -278,6 +293,18 @@ export const CoachChatScreen: React.FC = () => {
     setView('list');
     refreshConversations();
   };
+
+  // The Analysis tab's "See all" asks for the list of goals — the other half
+  // of this screen's home. A chat left open gives way to it as on Back.
+  useEffect(() => {
+    const {showGoals, requestId} = route?.params ?? {};
+    if (!showGoals || requestId == null || handledRequestIdsRef.current.has(requestId)) return;
+    handledRequestIdsRef.current.add(requestId);
+    navigation.setParams({showGoals: undefined, requestId: undefined});
+    setTopSection('goals');
+    if (view === 'chat') handleBack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route?.params?.showGoals, route?.params?.requestId]);
 
   const handleDelete = (conversation: ConversationSummary) => {
     Alert.alert(t('coach.deleteChat'), t('coach.deleteChatConfirm'), [
@@ -398,11 +425,16 @@ export const CoachChatScreen: React.FC = () => {
     routes.clear();
   };
 
-  // The paperclip offers both kinds of attachment.
+  // The paperclip offers both kinds of attachment. A route file is for a
+  // race plan, which is part of Pro: on Free the option says so and leads
+  // there instead of uploading a file the server would refuse.
+  const racePlanLocked = plan != null && !plan.features.race_plan;
   const handleAttachPress = () => {
     Alert.alert(t('coach.attachTitle'), undefined, [
       {text: t('coach.attachRide'), onPress: () => setPickerVisible(true)},
-      {text: t('coach.attachRoute'), onPress: routes.attach},
+      racePlanLocked
+        ? {text: t('coach.attachRoutePro'), onPress: () => openPro('race_plan')}
+        : {text: t('coach.attachRoute'), onPress: routes.attach},
       {text: t('common.cancel'), style: 'cancel'},
     ]);
   };
@@ -505,6 +537,7 @@ export const CoachChatScreen: React.FC = () => {
               onCalendarEventPress={handleCalendarEventPress}
               onChecklistPress={handleChecklistPress}
               onProfileMemoryPress={handleProfileMemoryPress}
+              onProPress={openPro}
               onSuggestionPress={handleSuggestionPress}
               healthContext={healthContext}
               activities={activities}
@@ -516,18 +549,25 @@ export const CoachChatScreen: React.FC = () => {
           {/* Tab bar is hidden in this view (see useFocusEffect above), so we
               only need to clear the home indicator's safe area — and only
               while the keyboard is down (see keyboardPadding above). */}
-          <Animated.View style={{paddingBottom: keyboardPadding}}>
-            <ChatInput
-              onSend={handleSend}
-              onCancel={cancelStream}
-              streaming={streaming}
-              onAttachPress={handleAttachPress}
-              attachedActivities={attachedActivities}
-              onRemoveAttachment={handleRemoveAttachment}
-              attachedRoutes={routes.attached}
-              routeUploading={routes.uploading}
-              onRemoveRoute={routes.remove}
-            />
+          <Animated.View style={[styles.dock, {paddingBottom: keyboardPadding}]}>
+            {plan && messagesUsedUp && !streaming ? (
+              <PlanLimitCard plan={plan} onPress={() => openPro('coach_messages')} />
+            ) : (
+              <>
+                <PlanMeterLine plan={plan} onPress={() => openPro('coach_messages')} />
+                <ChatInput
+                  onSend={handleSend}
+                  onCancel={cancelStream}
+                  streaming={streaming}
+                  onAttachPress={handleAttachPress}
+                  attachedActivities={attachedActivities}
+                  onRemoveAttachment={handleRemoveAttachment}
+                  attachedRoutes={routes.attached}
+                  routeUploading={routes.uploading}
+                  onRemoveRoute={routes.remove}
+                />
+              </>
+            )}
           </Animated.View>
         </>
       )}
@@ -589,6 +629,11 @@ const styles = makeStyles(theme => ({
     right: 0,
     bottom: 0,
     opacity: 0.8,
+  },
+  // One white from the messages-left line down to the screen's edge; the
+  // transcript above fades into it (MessageList).
+  dock: {
+    backgroundColor: theme.colors.surfaceElevated,
   },
   centerFill: {
     flex: 1,

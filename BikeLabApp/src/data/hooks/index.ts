@@ -1,4 +1,6 @@
 export {useProfile} from './useProfile';
+export {useAccountPlan} from './useAccountPlan';
+export {usePreviewPlan} from './usePreviewPlan';
 export {useActivities, type UseActivitiesOptions} from './useActivities';
 export {useBikes} from './useBikes';
 export {useResetBikeComponent, useBikeOnboarding} from './useBikeMutations';

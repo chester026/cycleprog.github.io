@@ -1,7 +1,7 @@
 import React from 'react';
 import {Text, TouchableOpacity, View, ViewStyle} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import {colors, makeStyles} from '../../theme';
+import {colors, makeStyles, withOpacity} from '../../theme';
 
 // Shared visual language for every rich card the coach renders in chat —
 // ported from the "Rich Chat Cards v2" style reference (uploaded design
@@ -27,6 +27,18 @@ export interface AccentTheme {
 
 export const ACCENT: Record<'blue' | 'green' | 'amber' | 'orange' | 'red' | 'purple' | 'gray', AccentTheme> =
   colors.coach.accents;
+
+// A score card (recovery, effort) washes its top in the colour of the
+// score's level — the ring's colour — instead of a fixed accent (owner,
+// 19–20.11.2026). Strong enough to read as that colour, and tall enough to
+// fade out under the ring, not across it.
+const LEVEL_GLOW_ALPHA = 0.16;
+export const LEVEL_GLOW_HEIGHT_PX = 96;
+
+/** The card accent for a score level: neutral surface and border, the level's colour as the glow. */
+export function levelGlowAccent(color: string): AccentTheme {
+  return {...ACCENT.gray, glow: withOpacity(color, LEVEL_GLOW_ALPHA)};
+}
 
 export const CoachCard: React.FC<{
   accent?: AccentTheme;

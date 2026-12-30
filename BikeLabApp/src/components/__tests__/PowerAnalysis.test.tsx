@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen} from '@testing-library/react-native';
 import {PowerAnalysis} from '../PowerAnalysis';
 
 // react-native-gifted-charts ships ESM (needs a jest transformIgnorePatterns
@@ -45,5 +45,20 @@ describe('PowerAnalysis', () => {
   it('renders nothing when there is no usable data', () => {
     const {toJSON} = render(<PowerAnalysis activities={[]} />);
     expect(toJSON()).toBeNull();
+  });
+
+  it('keeps the cards and locks the chart when the plan does not include it', () => {
+    const onGoPro = jest.fn();
+    render(<PowerAnalysis activities={activities} onGoPro={onGoPro} />);
+    expect(screen.getByText('powerAnalysis.avgPower')).toBeTruthy();
+    // The title once: the lock's, not a real chart's under it.
+    expect(screen.getAllByText('powerAnalysis.dynamics')).toHaveLength(1);
+    fireEvent.press(screen.getByTestId('power-chart-locked'));
+    expect(onGoPro).toHaveBeenCalled();
+  });
+
+  it('has no lock when the plan includes the chart', () => {
+    render(<PowerAnalysis activities={activities} />);
+    expect(screen.queryByTestId('power-chart-locked')).toBeNull();
   });
 });

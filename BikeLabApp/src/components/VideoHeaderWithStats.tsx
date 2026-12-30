@@ -3,6 +3,7 @@ import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {BlurView} from '@react-native-community/blur';
 import BlobOrb from './BlobOrb';
+import {ScreenHeadline} from './ScreenHeadline';
 import {StatsCard} from './StatsCard';
 import type {Activity} from '../types/activity';
 import {makeStyles} from '../theme';
@@ -63,12 +64,14 @@ export const VideoHeaderWithStats: React.FC<VideoHeaderWithStatsProps> = ({
           {fromCache ? <Text style={styles.cacheIndicator}>📦</Text> : null}
         </View>
 
-        <Text style={styles.headline}>
-          {t('videoHeader.headlineBefore')}
-          <Text style={styles.highlightWord}> {t('videoHeader.headlineHighlight')} </Text>
-          {t('videoHeader.headlineAfter')}
-        </Text>
-        <Text style={styles.subtitle}>{t('videoHeader.subtitle')}</Text>
+        <View style={styles.headline}>
+          <ScreenHeadline
+            before={t('videoHeader.headlineBefore')}
+            highlight={t('videoHeader.headlineHighlight')}
+            after={t('videoHeader.headlineAfter')}
+            subtitle={t('videoHeader.subtitle')}
+          />
+        </View>
 
         {filteredActivities.length > 0 && (
           <StatsCard activities={filteredActivities} />
@@ -133,23 +136,6 @@ const styles = makeStyles(theme => ({
     fontSize: 14,
   },
   headline: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: theme.colors.text.primary,
-    lineHeight: 36,
     paddingHorizontal: 20,
-    marginBottom: 10,
-  },
-  highlightWord: {
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
-    color: theme.colors.accent,
-    fontWeight: '800',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: 'rgba(0, 0, 0, 0.5)',
-    lineHeight: 20,
-    paddingHorizontal: 20,
-    marginBottom: 8,
   },
 }));

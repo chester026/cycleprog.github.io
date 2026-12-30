@@ -53,6 +53,8 @@ export {
   useUploadHeroImage,
   useUnlinkAdminUserStrava,
   useDeleteAdminUser,
+  useGrantUserPro,
+  useRevokeUserPro,
   useAdminAiUsage,
 } from './useAdmin';
 export { useActivityStreams } from './useActivityStreams';

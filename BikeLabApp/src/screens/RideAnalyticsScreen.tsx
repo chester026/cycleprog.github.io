@@ -11,6 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { api, coach } from '../data/api';
+import { useAccountPlan } from '../data/hooks/useAccountPlan';
+import { coachMessagesLeft } from './Pro/lib';
 import { useProfile } from '../data/hooks/useProfile';
 import { useActivityStreams } from '../data/hooks/useActivityStreams';
 import { useActivityMetaGoalsProgress } from '../data/hooks/useActivityMetaGoalsProgress';
@@ -22,6 +24,7 @@ import { SparkleIcon } from '../assets/img/icons/SparkleIcon';
 import { logger } from '../lib/logger';
 import { useAppNavigation, useAppRoute } from '../navigation/hooks';
 import { makeStyles, useTheme } from '../theme';
+import { ProBanner } from './RideAnalytics/ProBanner';
 import { RideHeader } from './RideAnalytics/RideHeader';
 import { RideStats } from './RideAnalytics/RideStats';
 import { StreamsCharts } from './RideAnalytics/StreamsCharts';
@@ -50,6 +53,12 @@ export const RideAnalyticsScreen = () => {
   const insets = useSafeAreaInsets();
 
   const profileQuery = useProfile();
+  // The account's plan (docs/plans/pro-accounts.md): discussing a ride is a
+  // message to the coach, and on Free those are counted. With none left
+  // the button leads to the Pro screen instead of a chat that could not
+  // answer.
+  const { data: plan } = useAccountPlan();
+  const messagesLeft = coachMessagesLeft(plan);
   const streamsQuery = useActivityStreams(activity.id);
   const metaGoalsQuery = useActivityMetaGoalsProgress(activity.id);
   // Power profile bars need the rider's FTP/zones; the query is cheap and
@@ -168,11 +177,14 @@ export const RideAnalyticsScreen = () => {
             })
           }
           chartsSlot={
-            <StreamsCharts
-              streams={streams}
-              loading={streamsQuery.isLoading}
-              activity={activity}
-            />
+            <>
+              <StreamsCharts
+                streams={streams}
+                loading={streamsQuery.isLoading}
+                activity={activity}
+              />
+              <ProBanner plan={plan} onPress={() => navigation.navigate('Pro')} />
+            </>
           }
           powerSlot={
             <>
@@ -182,7 +194,7 @@ export const RideAnalyticsScreen = () => {
                 // A power-meter ride whose streams are still on their way:
                 // the section is coming, so hold its place from the start.
                 (!!activity.device_watts && streamsQuery.isLoading) ? (
-                <PowerInsightsLoading failed={hasPowerStream && powerInsightsQuery.isError} />
+                <PowerInsightsLoading failed={hasPowerStream ? powerInsightsQuery.isError : false} />
               ) : null}
               {powerShares && powerProfileQuery.data?.ftp ? (
                 <PowerProfileBars shares={powerShares} ftpWatts={powerProfileQuery.data.ftp.watts} />
@@ -250,6 +262,12 @@ export const RideAnalyticsScreen = () => {
               // worst case is a duplicate thread, not a broken button.
             } finally {
               setCheckingExistingChat(false);
+            }
+            // A chat already held about this ride was reopened above — that
+            // costs nothing. A new one is a message.
+            if (messagesLeft === 0) {
+              navigation.navigate('Pro', { highlight: 'coach_messages' });
+              return;
             }
             navigation.navigate('Main', {
               screen: 'GoalsTab',

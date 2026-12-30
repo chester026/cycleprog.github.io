@@ -179,6 +179,13 @@ const RidePowerBreakdownSchema = z
   })
   .passthrough();
 
+// The per-second data could not be read (Strava not linked, rate-limited, an
+// error): `note` says why and there are no numbers. Strict, so a full
+// breakdown with a wrong field fails instead of passing as this one.
+const RidePowerUnavailableSchema = z
+  .object({ activity_id: z.number(), source: z.literal('none'), note: z.string() })
+  .strict();
+
 const EffortRowSchema = z.object({
   seconds: z.number(),
   watts: z.number().nullable(),
@@ -222,7 +229,7 @@ const RidePowerInsightsSchema = z.object({
 });
 
 const RidePowerBreakdownResponseSchema = z.object({
-  breakdown: RidePowerBreakdownSchema,
+  breakdown: z.union([RidePowerBreakdownSchema, RidePowerUnavailableSchema]),
   insights: RidePowerInsightsSchema.nullable(),
 });
 export type RidePowerBreakdownResponse = z.infer<typeof RidePowerBreakdownResponseSchema>;

@@ -11,3 +11,5 @@ process.env.STRAVA_CLIENT_ID = process.env.STRAVA_CLIENT_ID || 'test-strava-clie
 process.env.STRAVA_CLIENT_SECRET = process.env.STRAVA_CLIENT_SECRET || 'test-strava-client-secret';
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-openai-key';
 process.env.PGHOST = process.env.PGHOST || 'localhost';
+// Off, whatever a developer's own server/.env says: dotenv keeps what is already set.
+process.env.DEV_FORCE_PLAN = '';

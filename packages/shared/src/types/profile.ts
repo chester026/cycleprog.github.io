@@ -72,7 +72,8 @@ export const UserProfileSchema = z
     lactate_threshold: numOrNull,
     /** Rider-set FTP (W) overriding the ride-derived estimate; null = use the estimate. */
     ftp_manual: numOrNull,
-    ftp_manual_set_at: z.string().nullable().optional(),
+    // A Date on the server (pg TIMESTAMPTZ) until it is serialized, a string on the wire.
+    ftp_manual_set_at: z.union([z.string(), z.date()]).nullable().optional(),
     gender: z.string().nullable().optional(),
     onboarding_completed: z.boolean().nullable().optional(),
   })

@@ -2,8 +2,9 @@ import {
   getGoalOrFallback,
   percentForPeriod,
   calculate4WeekPeriods,
-  computeHeroSummary,
-  computePlanInfo,
+  monthName,
+  trainingGoals,
+  toVolumeRides,
   calculateUserHRZones,
 } from './lib';
 import type {Activity} from '../../types/activity';
@@ -102,41 +103,37 @@ describe('calculateUserHRZones', () => {
   });
 });
 
-describe('computeHeroSummary', () => {
-  it('returns null for an empty activity list', () => {
-    expect(computeHeroSummary([], null)).toBeNull();
-  });
-
-  it('sums distance/time/elevation and caps progress at 100%', () => {
-    const activities = [
-      baseActivity({distance: 100000, moving_time: 4 * 3600, total_elevation_gain: 100}),
-    ];
-    const summary = computeHeroSummary(activities, {workouts_per_week: 1, weekly_goal_km: 10} as any);
-    expect(summary?.totalRides).toBe(1);
-    expect(summary?.totalKm).toBe(100);
-    expect(summary?.progress.km).toBe(100); // capped, not 250%
+describe('toVolumeRides', () => {
+  it('keeps bike rides only, on the day the rider saw', () => {
+    const rides = toVolumeRides([
+      baseActivity({start_date: '2026-12-01T23:30:00Z', start_date_local: '2026-12-02T00:30:00Z'}),
+      baseActivity({type: 'Run'}),
+    ]);
+    expect(rides).toEqual([{date: '2026-12-02T00:30:00Z', seconds: 3600, meters: 30000, elevationM: 50}]);
   });
 });
 
-describe('computePlanInfo', () => {
-  const t = {balancedPlan: 'Balanced plan', hWeek: 'h/week - ', ridesWeek: ' rides/week'};
+describe('trainingGoals', () => {
+  const goal = (id: number, over = {}) => ({id, title: `Goal ${id}`, status: 'active', target_date: null, ...over}) as any;
+  const session = (goalId: number | null, date: string) => ({goal_id: goalId, start_date: date}) as any;
+  const today = '2026-12-28';
 
-  it('returns null without a profile', () => {
-    expect(computePlanInfo(null, t)).toBeNull();
+  it('takes every open goal with a session ahead, the nearest target first', () => {
+    const goals = [goal(1), goal(2, {target_date: '2099-06-01'}), goal(3, {target_date: '2099-03-01'}), goal(4)];
+    const sessions = [session(1, today), session(2, '2026-12-29'), session(3, '2027-01-05'), session(null, today)];
+    expect(trainingGoals(goals, sessions, today).map(({id}) => id)).toEqual([3, 2, 1]);
   });
 
-  it('falls back to defaults for missing fields', () => {
-    const info = computePlanInfo({} as any, t);
-    expect(info?.description).toBe('Balanced plan');
-    expect(info?.details).toBe('5h/week - 3 rides/week');
+  it('leaves out completed and expired goals and those without sessions ahead', () => {
+    const goals = [goal(1, {status: 'completed'}), goal(2, {target_date: '2020-01-01'}), goal(3)];
+    const sessions = [session(1, '2026-12-30'), session(2, '2026-12-30'), session(3, '2026-12-20')];
+    expect(trainingGoals(goals, sessions, today)).toEqual([]);
   });
+});
 
-  it('prefers profile-provided plan_description/time_available/workouts_per_week', () => {
-    const info = computePlanInfo(
-      {plan_description: 'Custom plan', time_available: 8, workouts_per_week: 4} as any,
-      t,
-    );
-    expect(info?.description).toBe('Custom plan');
-    expect(info?.details).toBe('8h/week - 4 rides/week');
+describe('monthName', () => {
+  it('names the month in the language of the app', () => {
+    expect(monthName('2026-11-28', 'en-US')).toBe('November');
+    expect(monthName('2026-11-28', 'ru-RU')).toBe('ноябрь');
   });
 });

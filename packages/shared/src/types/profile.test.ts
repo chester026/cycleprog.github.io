@@ -6,6 +6,12 @@ import {
 } from './profile.js';
 
 describe('UserProfileSchema', () => {
+  it('takes ftp_manual_set_at as the Date pg returns and as the string on the wire', () => {
+    const at = new Date('2026-11-06T10:00:00Z');
+    expect(UserProfileSchema.safeParse({ id: 1, ftp_manual: 177, ftp_manual_set_at: at }).success).toBe(true);
+    expect(UserProfileSchema.safeParse({ id: 1, ftp_manual: 177, ftp_manual_set_at: at.toISOString() }).success).toBe(true);
+  });
+
   it('parses a realistic GET /api/user-profile response', () => {
     const profile = {
       id: 42,

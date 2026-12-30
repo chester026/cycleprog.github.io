@@ -20,6 +20,7 @@ import type {
 } from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
+import type {ProHighlight} from '../screens/Pro/lib';
 import type {Activity} from '../types/activity';
 
 export type GarageStackParamList = {
@@ -42,12 +43,15 @@ export type GarageStackParamList = {
 // `fired*Ref` guards, which missed a second `navigate('CoachChat', ...)`
 // into an already-mounted screen (A-22) — every call site below is
 // expected to pass a fresh `requestId` (e.g. `Date.now()`) alongside
-// whichever of `initialPrompt`/`openConversationId` it's delivering.
+// whichever of `initialPrompt`/`openConversationId`/`showGoals` it's
+// delivering.
 export type CoachChatParams = {
   initialPrompt?: string;
   activityId?: number;
   calendarEventId?: number;
   openConversationId?: string;
+  /** Opens the tab's home on the list of goals instead of the chats. */
+  showGoals?: boolean;
   requestId?: number;
 };
 
@@ -91,6 +95,9 @@ export type RootStackParamList = {
   Onboarding: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   RideAnalytics: {activity: Activity};
+  // BikeLab Pro (docs/plans/pro-accounts.md), a modal over whatever the
+  // rider was doing. `highlight` is what brought them here.
+  Pro: {highlight?: ProHighlight} | undefined;
 };
 
 // Lets `useNavigation()` / `useRoute()` (including call sites this task

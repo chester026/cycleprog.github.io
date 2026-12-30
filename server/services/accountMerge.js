@@ -46,6 +46,7 @@ async function mergeFreshAccountInto(freshUserId, survivorId) {
     if (await mergeRepo.identitiesCollide(db, freshUserId, survivorId)) return false;
 
     await mergeRepo.moveIdentities(db, freshUserId, survivorId);
+    await mergeRepo.moveEntitlements(db, freshUserId, survivorId);
     // The shell goes first: its address is UNIQUE and has to be free before
     // the surviving account can take it.
     await accountRepo.deleteUserRows(db, freshUserId);

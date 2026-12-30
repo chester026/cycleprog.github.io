@@ -59,7 +59,7 @@ describe('coach training plan → calendar', () => {
   beforeAll(async () => {
     ({ app, pool } = await bootstrap());
     ({ coach } = require('../../services/coach'));
-    rider = await createUser(pool, app, request);
+    rider = await createUser(pool, app, request, { pro: true });
     const goal = (title) => pool.query(`INSERT INTO meta_goals (user_id, title, status) VALUES ($1, $2, 'active') RETURNING id`, [rider.id, title]);
     goalId = (await goal('Gran Fondo Cyprus Preparation')).rows[0].id;
     otherGoalId = (await goal('FTP 200')).rows[0].id;

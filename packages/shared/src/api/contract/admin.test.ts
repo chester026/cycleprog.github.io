@@ -37,4 +37,18 @@ describe('admin contract', () => {
     expect(admin.aiUsage.response.safeParse({ days: 7, users: [{ user_id: 1, total_tokens: 500 }] }).success).toBe(true);
     expect(admin.aiUsage.query!.safeParse({ days: '30' })).toEqual(expect.objectContaining({ success: true, data: { days: 30 } }));
   });
+
+  it('grantPro: an end date with an offset, null or nothing; not a bare date', () => {
+    expect(admin.grantPro.body!.safeParse({}).success).toBe(true);
+    expect(admin.grantPro.body!.safeParse({ expires_at: null, note: 'beta tester' }).success).toBe(true);
+    expect(admin.grantPro.body!.safeParse({ expires_at: '2027-06-01T00:00:00.000Z' }).success).toBe(true);
+    expect(admin.grantPro.body!.safeParse({ expires_at: '2027-06-01' }).success).toBe(false);
+  });
+
+  it('grantPro / revokePro: answer the plan the rider now has', () => {
+    const pro = { success: true, plan: 'pro', pro_source: 'admin', pro_expires_at: null };
+    expect(admin.grantPro.response.safeParse(pro).success).toBe(true);
+    expect(admin.revokePro.response.safeParse({ success: true, plan: 'free', pro_source: null, pro_expires_at: null }).success).toBe(true);
+    expect(admin.revokePro.response.safeParse({ success: true, plan: 'gold', pro_source: null, pro_expires_at: null }).success).toBe(false);
+  });
 });

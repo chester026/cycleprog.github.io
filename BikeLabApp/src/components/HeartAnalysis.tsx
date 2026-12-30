@@ -7,6 +7,7 @@ import {useChartOverlay} from '../hooks/useChartOverlay';
 import {MetricAnalysisSection} from './analysis/MetricAnalysisSection';
 import {StatCardRow} from './analysis/StatCardRow';
 import {TrendLineChart, TrendBarChart, SimpleChartDetail} from './analysis/TrendLineChart';
+import {LockedChart} from './analysis/LockedChart';
 import {groupActivitiesByIsoWeek} from './analysis/types';
 import type {StatCardConfig} from './analysis/types';
 import {computeHrZones, zoneForHr, getISOWeekNumber} from '@bikelab/shared/calc';
@@ -28,6 +29,8 @@ interface HeartAnalysisProps {
   onStatsCalculated?: (stats: HeartStats) => void;
   onHelpPress?: (topicId: string) => void;
   trend?: number | null;
+  /** Set when the rider's plan does not include the vs-speed chart: it is not computed, and this opens Pro. */
+  onGoPro?: () => void;
 }
 
 export const HeartAnalysis: React.FC<HeartAnalysisProps> = ({
@@ -36,7 +39,9 @@ export const HeartAnalysis: React.FC<HeartAnalysisProps> = ({
   onStatsCalculated,
   onHelpPress,
   trend,
+  onGoPro,
 }) => {
+  const locked = onGoPro != null;
   const {t} = useTranslation();
   const theme = useTheme();
   const hrSpeedChart = useChartOverlay();
@@ -66,6 +71,7 @@ export const HeartAnalysis: React.FC<HeartAnalysisProps> = ({
 
   // 2. HR vs Speed - последние 20 тренировок
   const hrVsSpeedData = useMemo(() => {
+    if (locked) return null;
     const sorted = rides.slice().sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime());
     const last20 = sorted.slice(0, 20).reverse();
     const withBoth = last20.filter(a => a.average_heartrate && a.average_speed);
@@ -83,7 +89,7 @@ export const HeartAnalysis: React.FC<HeartAnalysisProps> = ({
       hrData: hrData.length > 0 ? hrData : [0],
       scaledSpeedData: (speedData.length > 0 ? speedData : [0]).map(s => s * scaleFactor),
     };
-  }, [rides]);
+  }, [rides, locked]);
 
   // 3. Average HR Trend (Weekly)
   const avgHRTrendData = useMemo(() => {
@@ -199,7 +205,17 @@ export const HeartAnalysis: React.FC<HeartAnalysisProps> = ({
     <MetricAnalysisSection title={t('heartAnalysis.title')}>
       {cards ? <StatCardRow cards={cards} /> : null}
 
-      {hrVsSpeedData.labels.length > 1 && (
+      {onGoPro && heartRateStats ? (
+        <LockedChart
+          testID="heart-chart-locked"
+          title={t('heartAnalysis.vsSpeed')}
+          color={theme.colors.chart.series3}
+          color2={theme.colors.chart.series5}
+          onPress={onGoPro}
+        />
+      ) : null}
+
+      {hrVsSpeedData && hrVsSpeedData.labels.length > 1 ? (
         <TrendLineChart
           title={t('heartAnalysis.vsSpeed')}
           onHelpPress={onHelpPress ? handleVsSpeedHelp : undefined}
@@ -234,7 +250,7 @@ export const HeartAnalysis: React.FC<HeartAnalysisProps> = ({
           ]}
           description={t('heartAnalysis.speedScaled')}
         />
-      )}
+      ) : null}
 
       {avgHRTrendData.labels.length > 1 && (
         <TrendLineChart

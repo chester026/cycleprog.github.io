@@ -2,8 +2,8 @@ import React from 'react';
 import {Text, View} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {HealthContext} from '../../utils/healthService';
-import {colors, makeStyles, useTheme} from '../../theme';
-import {ACCENT, CoachCard, Divider, StatusPill} from './CoachCardChrome';
+import {colors, makeStyles, useTheme, withOpacity} from '../../theme';
+import {CoachCard, Divider, LEVEL_GLOW_HEIGHT_PX, StatusPill, levelGlowAccent} from './CoachCardChrome';
 import {ProgressRing} from './ProgressRing';
 import {getRecoveryLevel, type RecoveryLevel} from '@bikelab/shared/constants';
 import type {GarminRecoveryExtras} from '@bikelab/shared/coach';
@@ -33,19 +33,6 @@ import type {GarminRecoveryExtras} from '@bikelab/shared/coach';
 // APPLE_HEALTH_SPEC.md §5); this maps a level to the app's copy and ring
 // colours. Note the OPPOSITE direction from RideScoreCard's effort buckets:
 // high effort is intense (orange/red), high recovery is GOOD (green).
-function hexToRgba(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
-// The level's wash over the top of the card: strong enough to read as the
-// ring's colour, and tall enough to fade out under the ring, not across it.
-const LEVEL_GLOW_ALPHA = 0.16;
-const LEVEL_GLOW_HEIGHT_PX = 96;
-
 const LEVEL_UI: Record<RecoveryLevel, {key: string; ring: readonly [string, string]}> = {
   peak: {key: 'coach.recoveryPeak', ring: colors.coach.recoveryRings.peak},
   good: {key: 'coach.recoveryGood', ring: colors.coach.recoveryRings.good},
@@ -107,7 +94,7 @@ export const RecoveryCard: React.FC<{context: HealthContext; garmin?: GarminReco
       // The top of the card is washed in the colour of the score's level —
       // green for a good day, amber to red as it drops (owner, 19.11.2026);
       // without a score the card stays plain.
-      accent={bucket ? {...ACCENT.gray, glow: hexToRgba(color, LEVEL_GLOW_ALPHA)} : undefined}
+      accent={bucket ? levelGlowAccent(color) : undefined}
       glow={!!bucket}
       glowHeight={LEVEL_GLOW_HEIGHT_PX}
       style={styles.card}>
@@ -129,7 +116,7 @@ export const RecoveryCard: React.FC<{context: HealthContext; garmin?: GarminReco
           <Text style={styles.eyebrow}>{t('coach.recoveryScoreLabel')}</Text>
           <View style={styles.pillWrap}>
             {bucket ? (
-              <StatusPill color={color} tint={hexToRgba(color, 0.12)} label={t(bucket.key)} />
+              <StatusPill color={color} tint={withOpacity(color, 0.12)} label={t(bucket.key)} />
             ) : (
               <Text style={styles.noScore}>{t('coach.recoveryNoScore')}</Text>
             )}

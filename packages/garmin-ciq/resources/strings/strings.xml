@@ -42,6 +42,8 @@
   <string id="Today">Today</string>
   <string id="NoSessions">No sessions this week</string>
   <string id="NoSessionsHint">Ask the coach in BikeLab</string>
+  <string id="ProOnly">Workouts are part of Pro</string>
+  <string id="ProOnlyHint">See BikeLab Pro in the app</string>
   <string id="MoreBlocks">$1$ more</string>
   <string id="Start">Let's go!</string>
   <string id="MenuStart">Let's go!</string>

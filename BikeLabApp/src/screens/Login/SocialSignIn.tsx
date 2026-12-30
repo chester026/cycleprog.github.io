@@ -67,6 +67,7 @@ export const SocialSignIn: React.FC<SocialSignInProps> = ({disabled = false, onS
         <TouchableOpacity
           testID="login-apple-button"
           accessibilityRole="button"
+          accessibilityLabel={t('login.signInApple')}
           style={styles.button}
           activeOpacity={0.85}
           disabled={locked}

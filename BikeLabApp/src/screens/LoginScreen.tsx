@@ -4,15 +4,15 @@ import {
   Text,
   TouchableOpacity,
   ActivityIndicator,
-  ImageBackground,
   Image,
-  StyleSheet,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {TokenStorage} from '../utils/api';
 import {api, userProfile} from '../data/api';
 import {logger} from '../lib/logger';
 import {resolvePostAuthRoute} from '../navigation/resolvePostAuthRoute';
+import {RideScene} from './Login/RideScene';
 import {SocialSignIn} from './Login/SocialSignIn';
 import {EmailSignInModal, type EmailSession} from './Login/EmailSignInModal';
 import {SignLogo} from '../assets/img/logo/SignLogo';
@@ -20,6 +20,9 @@ import type {IdentitySession} from '../auth/identity';
 import type {AppNavigationProp} from '../navigation/types';
 import type {useAppRoute} from '../navigation/hooks';
 import {makeStyles, useTheme} from '../theme';
+
+const LOGO_HEIGHT = 72;
+const EDGE_GAP = 20;
 
 interface LoginScreenProps {
   navigation: AppNavigationProp;
@@ -29,6 +32,7 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({navigation, route}) => {
   const {t} = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [emailFormVisible, setEmailFormVisible] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -103,40 +107,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({navigation, route}) => 
 
   return (
     <View style={styles.container} testID="login-screen">
-       <ImageBackground
-          source={require('../assets/img/mostrecomended.webp')}
-          style={styles.loginBackground}
-          imageStyle={styles.loginImage}
-        >
-      <View style={styles.overlay} />
-      
-      <View style={styles.content}>
-        <View style={styles.logo}>
-          <SignLogo />
+      <RideScene paused={emailFormVisible} />
+
+      {/* The brand sits in the sky and the ways in on the road, so the rider
+          between them stays in the clear. */}
+      <View style={[styles.content, {paddingTop: insets.top + EDGE_GAP, paddingBottom: insets.bottom + EDGE_GAP}]}>
+        <View style={styles.brand}>
+          <View style={styles.logo}>
+            <SignLogo height={LOGO_HEIGHT} />
+          </View>
+          <Text style={styles.title}>{t('login.title')}</Text>
+          <Text style={styles.subtitle}>{t('login.subtitle')}</Text>
         </View>
-        <Text style={styles.title}>{t('login.title')}</Text>
-        <Text style={styles.subtitle}>{t('login.subtitle')}</Text>
 
-        {/* The ways in, and nothing else: Apple, Google, then email — whose
-            fields open in their own full-screen form (owner, 18.11.2026). A
-            rider who used to sign in with Strava takes Apple or Google and
-            connects Strava inside: the server folds the new account into
-            the old one (docs/plans/auth-providers.md §3.5). */}
-        <SocialSignIn onSignedIn={handleProviderSignedIn} />
+        <View style={styles.actions}>
+          {/* The ways in, and nothing else: Apple, Google, then email — whose
+              fields open in their own full-screen form (owner, 18.11.2026). A
+              rider who used to sign in with Strava takes Apple or Google and
+              connects Strava inside: the server folds the new account into
+              the old one (docs/plans/auth-providers.md §3.5). */}
+          <SocialSignIn onSignedIn={handleProviderSignedIn} />
 
-        <TouchableOpacity
-          testID="login-email-button"
-          accessibilityRole="button"
-          style={styles.button}
-          onPress={() => setEmailFormVisible(true)}>
-          <Text style={styles.buttonText}>{t('login.emailSignIn')}</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            testID="login-email-button"
+            accessibilityRole="button"
+            style={styles.button}
+            onPress={() => setEmailFormVisible(true)}>
+            <Text style={styles.buttonText}>{t('login.emailSignIn')}</Text>
+          </TouchableOpacity>
 
-        <View style={styles.stravaLogoContainer}>
           <Image source={require('../assets/img/shareTemplates/logos/ride_w.png')} style={styles.bottomLogo} />
         </View>
       </View>
-      </ImageBackground>
       <EmailSignInModal
         visible={emailFormVisible}
         onClose={() => setEmailFormVisible(false)}
@@ -151,20 +153,6 @@ const styles = makeStyles(theme => ({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  loginBackground: {
-    flex: 1,
-    resizeMode: 'cover',
-  },
-  logo: {
-    marginBottom: 24,
-  },
-  loginImage: {
-    resizeMode: 'cover',
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(7, 8, 12, 0.4)',
-  },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -173,11 +161,18 @@ const styles = makeStyles(theme => ({
   },
   content: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 32,
   },
- 
+  brand: {
+    alignItems: 'center',
+  },
+  logo: {
+    marginBottom: 16,
+  },
+  actions: {
+    alignItems: 'center',
+  },
   title: {
     fontSize: 32,
     fontWeight: '900',
@@ -189,9 +184,8 @@ const styles = makeStyles(theme => ({
   subtitle: {
     fontSize: 14,
     fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: 'rgba(255, 255, 255, 0.85)',
     textAlign: 'center',
-    marginBottom: 48,
   },
   button: {
     width: '100%',
@@ -207,15 +201,7 @@ const styles = makeStyles(theme => ({
   bottomLogo: {
     width: 80,
     height: 32,
+    marginTop: 20,
     resizeMode: 'contain',
-    opacity: 1,
-  },
-  stravaLogoContainer: {
-    marginTop: 32,
-    alignItems: 'center',
-    opacity: 1,
-    position: 'absolute',
-    bottom: 40,
   },
 }));
-

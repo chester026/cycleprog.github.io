@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen} from '@testing-library/react-native';
 import {HeartAnalysis} from '../HeartAnalysis';
 
 jest.mock('react-native-gifted-charts', () => {
@@ -38,5 +38,20 @@ describe('HeartAnalysis', () => {
     render(<HeartAnalysis activities={[]} userProfile={{}} />);
     expect(screen.getByText('heartAnalysis.title')).toBeTruthy();
     expect(screen.getByText('heartAnalysis.noData')).toBeTruthy();
+  });
+
+  it('keeps the cards and locks the chart when the plan does not include it', () => {
+    const onGoPro = jest.fn();
+    render(<HeartAnalysis activities={activities} userProfile={{}} onGoPro={onGoPro} />);
+    expect(screen.getByText('heartAnalysis.avgHR')).toBeTruthy();
+    // The title once: the lock's, not a real chart's under it.
+    expect(screen.getAllByText('heartAnalysis.vsSpeed')).toHaveLength(1);
+    fireEvent.press(screen.getByTestId('heart-chart-locked'));
+    expect(onGoPro).toHaveBeenCalled();
+  });
+
+  it('has no lock when the plan includes the chart', () => {
+    render(<HeartAnalysis activities={activities} userProfile={{}} />);
+    expect(screen.queryByTestId('heart-chart-locked')).toBeNull();
   });
 });

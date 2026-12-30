@@ -25,7 +25,7 @@ describe('meta-goal rides + window (real Postgres)', () => {
   // Two logins for the whole file — /api/login is rate-limited per IP.
   let rider, other;
   beforeAll(async () => {
-    rider = await createUser(pool, app, request);
+    rider = await createUser(pool, app, request, { pro: true });
     other = await createUser(pool, app, request);
     for (const u of [rider, other]) {
       await pool.query(

@@ -159,6 +159,20 @@ describe('handleAuthDeepLink', () => {
     expect(describeExchangeError('not an error')).toBe('network');
   });
 
+  it.each(['bikelab://garage/activities', 'bikelab://goals/12', 'bikelab://analysis?from=auth', 'bikelab://'])(
+    'leaves a link to a screen to the navigation: %s',
+    async url => {
+      expect(await handleAuthDeepLink(url)).toEqual({type: 'ignored'});
+      expect(mockApiCall).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['bikelab://auth/', 'https://bikelab.app/auth'])('takes the login from %s', async base => {
+    mockApiCall.mockResolvedValueOnce({token: 'jwt', refreshToken: 'rt'}).mockResolvedValueOnce({onboarding_completed: true});
+    const result = await handleAuthDeepLink(`${base}?code=abc&r=${Math.random()}`);
+    expect(result).toEqual({type: 'auth-success', route: 'Main'});
+  });
+
   it('ignores an unrelated URL scheme', async () => {
     const result = await handleAuthDeepLink('https://example.com/whatever');
     expect(result).toEqual({type: 'ignored'});

@@ -1,4 +1,4 @@
-// Horizontally-scrolling row of "Bike garage" widgets: the primary-bike
+// Horizontally-scrolling row of "Bike garage" widgets: Go Pro on Free, the primary-bike
 // card, the best-avg-speed chart, and the power/HR/cadence/VO2max
 // snapshot cards. Extracted from GarageScreen.tsx (T-5.4, audit A-27).
 import React from 'react';
@@ -12,6 +12,7 @@ import { TrendBadge } from '../../components/TrendBadge';
 import { BikesWidget } from '../../components/BikesWidget';
 import { BestAvgSpeedWidget } from '../../components/BestAvgSpeedWidget';
 import { makeStyles } from '../../theme';
+import { GoProCard } from './GoProCard';
 
 export interface SnapshotWidgetsProps {
   bikes: Bike[];
@@ -41,6 +42,7 @@ export const SnapshotWidgets: React.FC<SnapshotWidgetsProps> = ({
         style={styles.widgetsScrollView}
         contentContainerStyle={styles.widgetsContainer}
       >
+        <GoProCard />
         <BikesWidget bikes={bikes} />
         <BestAvgSpeedWidget activities={activities} />
         {snapshot ? <View style={styles.snapshotGrid}>
